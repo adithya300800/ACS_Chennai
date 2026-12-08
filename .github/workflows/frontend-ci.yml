@@ -39,6 +39,11 @@ on:
       - 'tailwind.config.js'
       - 'index.html'
       - 'public/**'
+      # The enum-drift guard compares src/lib/constants.js against the Prisma
+      # schema, so a change to either side must run this workflow — otherwise
+      # a schema-only PR skips the guard entirely.
+      - 'backend/prisma/schema.prisma'
+      - 'scripts/checkEnumDrift.js'
       - '.github/workflows/frontend-ci.yml'
   pull_request:
     branches: [ add-react-website ]
@@ -51,6 +56,9 @@ on:
       - 'tailwind.config.js'
       - 'index.html'
       - 'public/**'
+      # Same reason as the push trigger above.
+      - 'backend/prisma/schema.prisma'
+      - 'scripts/checkEnumDrift.js'
 
 permissions:
   contents: read

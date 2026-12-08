@@ -403,12 +403,12 @@ function createApp(deps = {}) {
   // even if their payload would otherwise be parsed/rejected.
   app.use('/api/auth/login', loginLimiter);
   // Second line of defence, and the one the route comment in
-  // routes/auth.js already describes: an IP+email-hash bucket so one
-  // account cannot be credential-stuffed from many IPs, and so a single
-  // corporate NAT cannot lock out every colleague by sharing the IP-only
-  // bucket above. It is mounted here rather than before the parser
-  // because it keys on `req.body.email`, and express.json() is applied
-  // globally at the top of this file — so the body is available by now.
+  // routes/auth.js describes: an ACCOUNT-level bucket, keyed on the email
+  // hash, so one account cannot be credential-stuffed from many rotating
+  // IPs. Mounted here rather than before the parser because it keys on
+  // `req.body.email`, and express.json() is applied globally above.
+  // It does NOT lift the per-IP floor above — everyone behind one corporate
+  // NAT still shares that bucket, which is a separate decision.
   app.use('/api/auth/login', loginEmailLimiter);
   app.use('/api/auth/refresh', refreshLimiter);
   app.use('/api/auth', authRoutes);
