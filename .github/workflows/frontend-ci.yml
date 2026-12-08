@@ -86,6 +86,15 @@ jobs:
       - name: Run frontend tests
         run: npx jest --testPathPattern='(^|/)src/__tests__/' --runInBand --forceExit
 
+      # The enum-drift guard already existed (`npm run lint:enums`) but was
+      # never wired in, so it only ran when someone remembered to type it —
+      # which is how TRAINING_STATUSES drifted from the Prisma
+      # TrainingEnrollmentStatus enum and silently disabled the
+      # "self-attested" label. It parses backend/prisma/schema.prisma, so it
+      # needs no build and no database.
+      - name: Check frontend/backend enum drift
+        run: npm run lint:enums
+
       # Build-gate: a missing dep or Vite plugin typo shouldn't reach
         # production. The build is cheap (the bundle is ~214KB after
         # round-18's tree-shake), so running it on every push is fine.

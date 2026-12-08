@@ -511,6 +511,19 @@ export default function DprDashboard() {
     setRejectReason('');
   };
 
+  // Open the review panel for a record. `adminNotes` and `rejectReason` are
+  // single shared pieces of state, so switching to a DIFFERENT record has to
+  // clear them: otherwise a reason typed while reviewing one report was still
+  // in the box — and got submitted — when the admin opened the next one.
+  // Re-opening the same record keeps whatever was typed.
+  const openReview = (dprId) => {
+    if (dprId !== reviewing) {
+      setAdminNotes('');
+      setRejectReason('');
+    }
+    setReviewing(dprId);
+  };
+
   // SOL-P0#5: run the action that the user confirmed in the dialog.
   // Single approve/reject call into the existing handlers; bulk hands off
   // to handleBulkAction which already does the fan-out.
@@ -919,7 +932,7 @@ export default function DprDashboard() {
                   ) : (
                     <button
                       className="btn btn-primary btn-sm"
-                      onClick={(e) => { e.stopPropagation(); setReviewing(dpr.id); }}
+                      onClick={(e) => { e.stopPropagation(); openReview(dpr.id); }}
                       style={{ flex: 1 }}
                     >
                       Review

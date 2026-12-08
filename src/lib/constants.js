@@ -225,12 +225,21 @@ export const TRAINING_PROVIDER_LABELS = {
   OTHER: 'External',
 };
 
-// Status enum — mirrors Prisma TrainingStatus. Pill class names in
+// Status enum — mirrors Prisma TrainingEnrollmentStatus. Pill class names in
 // CSS are derived from these (`training-pill-${status.toLowerCase()}`).
+// Keep this list identical to the Prisma enum: `npm run lint:enums` compares
+// the two and fails on any drift. The legacy `COMPLETED` value is deliberately
+// NOT here (it no longer exists server-side) — rows still carrying it are
+// handled by TRAINING_TERMINAL_STATUSES below.
 export const TRAINING_STATUSES = {
   ASSIGNED: 'ASSIGNED',
   IN_PROGRESS: 'IN_PROGRESS',
-  COMPLETED: 'COMPLETED',
+  SELF_ATTESTED_COMPLETED: 'SELF_ATTESTED_COMPLETED',
+  PLAYER_OBSERVED_COMPLETED: 'PLAYER_OBSERVED_COMPLETED',
+  PROVIDER_VERIFIED_COMPLETED: 'PROVIDER_VERIFIED_COMPLETED',
+  ADMIN_OVERRIDE_COMPLETED: 'ADMIN_OVERRIDE_COMPLETED',
+  OVERDUE: 'OVERDUE',
+  CANCELLED: 'CANCELLED',
 };
 
 // LPR-009: canonical terminal-status list shared between the backend
