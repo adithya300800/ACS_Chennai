@@ -80,6 +80,7 @@
 
 const crypto = require('crypto');
 const log = require('./log');
+const { hashIdentifier } = require('./pii');
 
 const IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
 const MAX_KEY_LENGTH = 200;
@@ -208,7 +209,11 @@ function tryReplay(req) {
       requestId: req.id,
       route: req.originalUrl || req.url,
       method: req.method,
-      key,
+      // The key is caller-supplied (up to 200 arbitrary chars) and this module
+      // treats leaked keys as a security concern, so persist a salted hash —
+      // enough to correlate rows for the same key, never the key itself.
+      // pii.redact() keys off field NAME and would not have caught this.
+      keyHash: hashIdentifier(key),
     }, 'idempotency.mismatch');
     return { key, bodyHash, mismatch: true, cached };
   }
@@ -222,7 +227,8 @@ function tryReplay(req) {
     requestId: req.id,
     route: req.originalUrl || req.url,
     method: req.method,
-    key,
+    // Caller-supplied; hashed for the same reason as the mismatch site above.
+    keyHash: hashIdentifier(key),
   }, 'idempotency.replay');
   return { key, bodyHash, replay: true, cached };
 }
@@ -603,7 +609,8 @@ async function reserveLogged(args) {
       requestId: req && req.id,
       route: req && (req.originalUrl || req.url),
       method: req && req.method,
-      key: result.key,
+      // Caller-supplied; hashed for the same reason as tryReplay above.
+      keyHash: hashIdentifier(result.key),
     };
     if (result.mismatch) {
       log.warn({ ...base, errorCode: 'IDEMPOTENCY_MISMATCH' }, 'idempotency.mismatch');

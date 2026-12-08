@@ -443,12 +443,12 @@ adminRouter.post('/resend-stuck', asyncHandler(async (req, res) => {
   } catch (err) {
     log.error({
       source: 'payslip',
-      errorCode: 'PAYSLIP_RESEND-STUCK_FAILED',
+      errorCode: 'PAYSLIP_RESEND_STUCK_FAILED',
       requestId: req.id,
       adminHash: hashIdentifier(req.employeeId),
       prismaCode: err && err.code,
       message: describeError(err),
-    }, 'payslip.resend-stuck_failed');
+    }, 'payslip.resend_stuck_failed');
     const mapped = mapPrismaError(err);
     if (mapped) return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     res.status(500).json({ error: 'Failed to resend stuck pending payslips', code: 'PAYSLIP_RESEND_STUCK_FAILED' });
