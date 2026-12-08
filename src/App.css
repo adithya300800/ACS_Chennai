@@ -614,7 +614,9 @@ nav a.active { color: var(--blue-dark); background: rgba(0,102,255,0.06); border
 .job-tags { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
 .job-tag {
   background: rgba(0,102,255,0.07);
-  color: var(--blue);
+  /* Same pattern as .project-tag: --blue is 4.36:1 on this tint, just under
+     AA. --blue-dark is 7.0:1. */
+  color: var(--blue-dark);
   font-size: 0.7rem;
   font-weight: 700;
   padding: 0.18rem 0.55rem;
@@ -818,7 +820,8 @@ select.form-input { appearance: none; cursor: pointer; }
 .contact-sla-eyebrow {
   font-size: 0.82rem;
   font-weight: 700;
-  color: var(--amber);
+  /* 2.0:1 with --amber on this tint; --amber-dark clears AA. */
+  color: var(--amber-dark);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   margin-bottom: 0.4rem;
@@ -872,8 +875,13 @@ select.form-input { appearance: none; cursor: pointer; }
   padding: 0.3rem 0.7rem;
   font-size: 0.76rem;
   font-weight: 700;
-  color: var(--amber);
+  /* --amber (#F59E0B) is 2.0:1 on this tint; --amber-dark is 5.0:1. */
+  color: var(--amber-dark);
 }
+/* The SAME class is used inside the dark navy footer (Footer.jsx), where the
+   relationship inverts: --amber is 8.3:1 on #0B1929 but --amber-dark is only
+   3.5:1. Scope the dark ground back to the original token. */
+.footer-col .trust-badge { color: var(--amber); }
 
 /* ===== WHY JOIN US ===== */
 .benefit-card {

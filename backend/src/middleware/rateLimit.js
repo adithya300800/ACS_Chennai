@@ -67,6 +67,11 @@ const loginLimiter = rateLimit({
 const loginEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  // Only FAILED attempts count. Without this a user signing in from several
+  // devices or tabs consumes their own 10/15-min budget and locks themselves
+  // out; it also makes the counter mean what it is named for — failed
+  // attempts, which is what credential stuffing looks like.
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {

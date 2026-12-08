@@ -628,3 +628,54 @@ describe('DR-014 — upload routes are mounted on both DPR and Inspection', () =
     expect(ok.status).toBe(200);
   });
 });
+
+// ─── Rate limiting: the per-account login limiter ──────────────────────────
+//
+// `loginEmailLimiter` was defined, exported, and documented in routes/auth.js
+// as mounted — but no app.use() referenced it, so only the per-IP limiter was
+// ever in force. When it was finally mounted its key was `${ip}|${emailHash}`,
+// which gave an attacker who rotates source IPs a fresh 10-attempt allowance
+// from every address: precisely the distributed credential-stuffing case it
+// exists to stop.
+//
+// These two assertions pin the wiring AND the keying. A test that called the
+// exported limiter directly would pass even if it were never mounted, which is
+// the bug that started this — so this goes through the real app.
+describe('loginEmailLimiter — account-level, and actually mounted', () => {
+  let app;
+  beforeAll(() => { ({ app } = buildApp()); });
+
+  it('throttles ONE account across rotating source IPs (the distributed case)', async () => {
+    const email = 'rotation-probe@example.com';
+    const codes = [];
+    for (let i = 1; i <= 11; i += 1) {
+      const res = await request(app)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', `10.9.0.${i}`) // a different client IP each time
+        .send({ email, password: 'wrong-password' });
+      codes.push(res.status);
+    }
+    // Attempts 1-10 fail auth. The 11th is throttled by the ACCOUNT bucket —
+    // under the old per-(IP, account) key every bucket held a single attempt,
+    // so this could never have tripped.
+    expect(codes.slice(0, 10)).toEqual(Array(10).fill(401));
+    expect(codes[10]).toBe(429);
+  });
+
+  it('returns LOGIN_THROTTLED so the client can tell a lockout from bad credentials', async () => {
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '10.9.0.11') // already-throttled account, new IP
+      .send({ email: 'rotation-probe@example.com', password: 'wrong-password' });
+    expect(res.status).toBe(429);
+    expect(res.body.code).toBe('LOGIN_THROTTLED');
+  });
+
+  it('leaves a DIFFERENT account alone — the bucket follows the account', async () => {
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '10.9.1.1')
+      .send({ email: 'unrelated-account@example.com', password: 'wrong-password' });
+    expect(res.status).toBe(401);
+  });
+});
