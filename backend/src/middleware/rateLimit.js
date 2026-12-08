@@ -1,4 +1,46 @@
-const rateLimit = require('express-rate-limit');
+const rawRateLimit = require('express-rate-limit');
+const log = require('../lib/log');
+
+/**
+ * Log every throttle durably, then reproduce express-rate-limit's default
+ * handler exactly (dist/index.cjs) so the HTTP response is byte-for-byte
+ * unchanged — same status, same message, same writableEnded guard.
+ *
+ * Why: a throttle was previously invisible. The 429 produced only a bare
+ * `http.request` row with no identity attached (the caller is unauthenticated
+ * by definition), so "was this account locked out?" and "is someone
+ * credential-stuffing us?" had no answer anywhere in the system.
+ *
+ * Note: one row per throttled request, deliberately. Under a flood this adds
+ * writes exactly when the system is under stress — that is the signal we want,
+ * and lib/log's 5,000-in-flight backpressure guard keeps it off the request
+ * path if the pool saturates.
+ */
+async function onLimitReached(req, res, _next, options) {
+  log.warn({
+    source: 'rateLimit',
+    errorCode: 'RATE_LIMITED',
+    requestId: req.id,
+    route: req.originalUrl || req.url,
+    method: req.method,
+    limit: options?.max,
+    windowMs: options?.windowMs,
+  }, 'rate.limited');
+
+  res.status(options.statusCode);
+  const message = typeof options.message === 'function'
+    ? await options.message(req, res)
+    : options.message;
+  if (!res.writableEnded) {
+    res.send(message);
+  }
+}
+
+// Every limiter in this file gets throttle logging. `handler` is spread LAST
+// on purpose: a limiter must not be able to silently opt out of the audit
+// trail. If a future limiter needs custom throttle behaviour, fold it into
+// onLimitReached rather than overriding this.
+const rateLimit = (options) => rawRateLimit({ ...options, handler: onLimitReached });
 
 /**
  * Rate-limit policy — defense in depth against brute force, account

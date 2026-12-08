@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { isAccessTokenRevoked } = require('../lib/revocation');
+const { hashIdentifier } = require('../lib/pii');
+const log = require('../lib/log');
 
 const MIN_SECRET_LENGTH = 32; // 256 bits — protects against brute-force / low-entropy secrets
 
@@ -133,6 +135,17 @@ function requireAuth(req, res, next) {
  */
 function requireAdmin(req, res, next) {
   if (!req.isAdmin) {
+    // A 403 was previously recorded as a bare `status=403` request row with no
+    // indication of WHICH guard fired. Durable now, with the guard named.
+    log.warn({
+      source: 'authz',
+      errorCode: 'ADMIN_REQUIRED',
+      guard: 'requireAdmin',
+      requestId: req.id,
+      employeeHash: req.employeeId ? hashIdentifier(req.employeeId) : null,
+      route: req.originalUrl || req.url,
+      method: req.method,
+    }, 'authz.denied');
     return res.status(403).json({ error: 'Admin access required' });
   }
   next();
@@ -178,6 +191,15 @@ function requireFreshAdmin(req, res, next) {
       // branch on req.isAdmin cannot act on the stale value.
       req.isAdmin = !!employee.isAdmin;
       if (!req.isAdmin) {
+        log.warn({
+          source: 'authz',
+          errorCode: 'ADMIN_REQUIRED',
+          guard: 'requireFreshAdmin',
+          requestId: req.id,
+          employeeHash: req.employeeId ? hashIdentifier(req.employeeId) : null,
+          route: req.originalUrl || req.url,
+          method: req.method,
+        }, 'authz.denied');
         return res.status(403).json({ error: 'Admin access required', code: 'ADMIN_REQUIRED' });
       }
       next();

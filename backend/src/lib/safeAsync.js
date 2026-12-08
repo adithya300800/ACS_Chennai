@@ -54,6 +54,7 @@
 'use strict';
 
 const log = require('./log');
+const { describeError } = require('./errors');
 
 /**
  * Run `fn()` as a fire-and-forget. On success, the underlying promise's
@@ -105,7 +106,7 @@ function safeAsync(label, fn, { requestId, employeeHash, fallback } = {}) {
           errorCode: 'fanout.failed',
           error: {
             name: err?.name,
-            message: (err?.message || '').split('\n')[0],
+            message: describeError(err),
             code: err?.code,
           },
         },

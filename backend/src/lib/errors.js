@@ -142,4 +142,41 @@ function toDateOnly(value) {
   return null;
 }
 
-module.exports = { mapPrismaError, safeHandler, parseStrictISODate, parseISODateTime, toDateOnly };
+/**
+ * One-line, safe description of an error for a log row.
+ *
+ * `err.message.split('\n')[0]` looks right but produces an EMPTY string for
+ * Prisma validation errors, whose message starts with a newline and carries
+ * the actual reason on the LAST line:
+ *
+ *   "\nInvalid `prisma.drawing.findMany()` invocation:\n\n{...}\n\nArgument `not` must not be null."
+ *
+ * That is how a bug which fired 406 times landed in app_log as
+ * `{"name":"PrismaClientValidationError","message":""}` — recorded, but
+ * undiagnosable without reproducing it by hand.
+ *
+ * So: keep the existing contract — the FIRST line, which is what every caller
+ * used before and what src/lib/__tests__/safeAsync.test.js pins, so a stack
+ * embedded in `.message` can never reach app_log. The special case is a
+ * message that OPENS with a blank line: then the first line carries nothing at
+ * all and we fall back to the last non-empty line, which for a Prisma
+ * validation error is the actual reason. That is the whole bug — 406 rows
+ * saying `"message":""` — fixed without loosening the trimming rule.
+ */
+function describeError(err) {
+  const raw = typeof err?.message === 'string' ? err.message : '';
+  if (!raw) return '';
+  const firstLine = raw.split('\n')[0].trim();
+  if (firstLine) return firstLine.slice(0, 300);
+  const lines = raw.split('\n').map((line) => line.trim()).filter(Boolean);
+  return (lines[lines.length - 1] || '').slice(0, 300);
+}
+
+module.exports = {
+  mapPrismaError,
+  describeError,
+  safeHandler,
+  parseStrictISODate,
+  parseISODateTime,
+  toDateOnly,
+};

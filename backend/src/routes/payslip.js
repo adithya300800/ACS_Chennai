@@ -40,7 +40,8 @@ const crypto = require('crypto');
 const { requireAuth, requireFreshAdmin } = require('../middleware/auth');
 const { mountUploadRoutes } = require('../lib/uploadRoutes');
 const { getClient: getS3Client } = require('../lib/blobStorage');
-const { mapPrismaError } = require('../lib/errors');
+const { mapPrismaError, describeError } = require('../lib/errors');
+const log = require('../lib/log');
 const { hashIdentifier } = require('../lib/pii');
 const {
   serializePayslipForWire,
@@ -220,12 +221,15 @@ adminRouter.post('/bind', asyncHandler(async (req, res) => {
     if (err && err.code === 'P2025') {
       return res.status(404).json({ error: 'NOT_FOUND', code: 'NOT_FOUND' });
     }
-    console.error('[payslip] bind error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_BIND_FAILED',
+      requestId: req.id,
       adminHash: hashIdentifier(req.employeeId),
       employeeHash: hashIdentifier(employeeId),
       prismaCode: err.code,
-      message: err.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.bind_failed');
     const mapped = mapPrismaError(err);
     if (mapped) return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     res.status(500).json({ error: 'Failed to bind payslip', code: 'PAYSLIP_BIND_FAILED' });
@@ -323,12 +327,15 @@ adminRouter.post('/:id/revoke', asyncHandler(async (req, res) => {
     if (err && err.code === 'P2025') {
       return res.status(404).json({ error: 'NOT_FOUND', code: 'NOT_FOUND' });
     }
-    console.error('[payslip] revoke error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_REVOKE_FAILED',
+      requestId: req.id,
       adminHash: hashIdentifier(req.employeeId),
       payslipHash: hashIdentifier(id),
       prismaCode: err.code,
-      message: err.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.revoke_failed');
     const mapped = mapPrismaError(err);
     if (mapped) return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     res.status(500).json({ error: 'Failed to revoke payslip', code: 'PAYSLIP_REVOKE_FAILED' });
@@ -375,12 +382,15 @@ adminRouter.post('/:id/resend-email', asyncHandler(async (req, res) => {
     });
     res.status(202).json({ ok: true, id, queued: true });
   } catch (err) {
-    console.error('[payslip] resend error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_RESEND_FAILED',
+      requestId: req.id,
       adminHash: hashIdentifier(req.employeeId),
       payslipHash: hashIdentifier(id),
       prismaCode: err.code,
-      message: err.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.resend_failed');
     const mapped = mapPrismaError(err);
     if (mapped) return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     res.status(500).json({ error: 'Failed to resend payslip email', code: 'PAYSLIP_RESEND_FAILED' });
@@ -415,7 +425,10 @@ adminRouter.post('/resend-stuck', asyncHandler(async (req, res) => {
   const prisma = getPrisma(req);
   try {
     const result = await resendStuckPendingPayslips(prisma);
-    console.log('[payslip] resend-stuck admin triggered', {
+    log.info({
+      source: 'payslip',
+      requestId: req.id,
+      action: 'resend-stuck',
       adminHash: hashIdentifier(req.employeeId),
       scanned: result.scanned,
       sent: result.sent,
@@ -428,11 +441,14 @@ adminRouter.post('/resend-stuck', asyncHandler(async (req, res) => {
       failed: result.failed,
     });
   } catch (err) {
-    console.error('[payslip] resend-stuck error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_RESEND-STUCK_FAILED',
+      requestId: req.id,
       adminHash: hashIdentifier(req.employeeId),
       prismaCode: err && err.code,
-      message: err && err.message ? err.message.split('\n')[0] : 'unknown',
-    });
+      message: describeError(err),
+    }, 'payslip.resend-stuck_failed');
     const mapped = mapPrismaError(err);
     if (mapped) return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     res.status(500).json({ error: 'Failed to resend stuck pending payslips', code: 'PAYSLIP_RESEND_STUCK_FAILED' });
@@ -500,12 +516,15 @@ adminRouter.get('/:id/download', asyncHandler(async (req, res) => {
       select: { id: true, blobPath: true, contentType: true, sizeBytes: true, year: true, month: true },
     });
   } catch (err) {
-    console.error('[payslip] admin download query error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_ADMIN_DOWNLOAD_QUERY_FAILED',
+      requestId: req.id,
       adminHash: hashIdentifier(req.employeeId),
       payslipHash: hashIdentifier(id),
       prismaCode: err.code,
-      message: err.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.admin_download_query_failed');
     res.status(500).json({ error: 'Failed to fetch payslip' });
     return;
   }
@@ -589,13 +608,16 @@ adminRouter.get('/:id/download', asyncHandler(async (req, res) => {
       // across admin and employee surfaces.
       return res.status(410).json({ error: 'GONE', code: 'PAYSLIP_BLOB_GONE' });
     }
-    console.error('[payslip] admin download stream error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_ADMIN_DOWNLOAD_STREAM_FAILED',
+      requestId: req.id,
       adminHash: hashIdentifier(req.employeeId),
       payslipHash: hashIdentifier(id),
       httpStatus: status,
       errCode: err && err.code,
-      message: err?.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.admin_download_stream_failed');
     res.status(500).json({ error: 'Failed to stream payslip', code: 'PAYSLIP_DOWNLOAD_FAILED' });
   }
 }));
@@ -630,11 +652,14 @@ adminRouter.get('/', asyncHandler(async (req, res) => {
       nextCursor: hasMore ? items[items.length - 1].id : null,
     });
   } catch (err) {
-    console.error('[payslip] list error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_LIST_FAILED',
+      requestId: req.id,
       adminHash: hashIdentifier(req.employeeId),
       prismaCode: err.code,
-      message: err.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.list_failed');
     const mapped = mapPrismaError(err);
     if (mapped) return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     res.status(500).json({ error: 'Failed to list payslips' });
@@ -697,11 +722,14 @@ adminRouter.get('/coverage', asyncHandler(async (req, res) => {
       coverage,
     });
   } catch (err) {
-    console.error('[payslip] coverage error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_COVERAGE_FAILED',
+      requestId: req.id,
       adminHash: hashIdentifier(req.employeeId),
       prismaCode: err.code,
-      message: err.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.coverage_failed');
     const mapped = mapPrismaError(err);
     if (mapped) return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     res.status(500).json({ error: 'Failed to compute coverage' });
@@ -750,11 +778,14 @@ portalRouter.get('/', asyncHandler(async (req, res) => {
       nextCursor: hasMore ? items[items.length - 1].id : null,
     });
   } catch (err) {
-    console.error('[payslip] portal list error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_PORTAL_LIST_FAILED',
+      requestId: req.id,
       employeeHash: hashIdentifier(req.employeeId),
       prismaCode: err.code,
-      message: err.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.portal_list_failed');
     const mapped = mapPrismaError(err);
     if (mapped) return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     res.status(500).json({ error: 'Failed to list payslips' });
@@ -809,12 +840,15 @@ portalRouter.get('/:id/download', asyncHandler(async (req, res) => {
       select: { id: true, blobPath: true, contentType: true, sizeBytes: true, year: true, month: true },
     });
   } catch (err) {
-    console.error('[payslip] portal download query error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_PORTAL_DOWNLOAD_QUERY_FAILED',
+      requestId: req.id,
       employeeHash: hashIdentifier(req.employeeId),
       payslipHash: hashIdentifier(id),
       prismaCode: err.code,
-      message: err.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.portal_download_query_failed');
     res.status(500).json({ error: 'Failed to fetch payslip' });
     return;
   }
@@ -911,13 +945,16 @@ portalRouter.get('/:id/download', asyncHandler(async (req, res) => {
       // that's indistinguishable from a wrong-id 404.
       return res.status(410).json({ error: 'GONE', code: 'PAYSLIP_BLOB_GONE' });
     }
-    console.error('[payslip] portal download stream error', {
+    log.error({
+      source: 'payslip',
+      errorCode: 'PAYSLIP_PORTAL_DOWNLOAD_STREAM_FAILED',
+      requestId: req.id,
       employeeHash: hashIdentifier(req.employeeId),
       payslipHash: hashIdentifier(id),
       httpStatus: status,
       errCode: err && err.code,
-      message: err?.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'payslip.portal_download_stream_failed');
     res.status(500).json({ error: 'Failed to stream payslip', code: 'PAYSLIP_DOWNLOAD_FAILED' });
   }
 }));
