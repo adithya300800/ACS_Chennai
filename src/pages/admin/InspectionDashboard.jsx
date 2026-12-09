@@ -406,7 +406,9 @@ export default function InspectionDashboard() {
           </div>
           <fieldset className="form-group" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             <legend style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--steel)', padding: 0 }}>Date range</legend>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            {/* flexWrap so the From/To pair stacks instead of pushing the
+                card past the viewport on a narrow phone. */}
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               <div>
                 <label htmlFor="insp-filter-from" style={{ fontSize: '0.8rem' }}>From</label>
                 <input

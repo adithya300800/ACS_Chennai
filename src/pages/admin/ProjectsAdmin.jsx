@@ -588,7 +588,9 @@ function RegisteredRow({ project, onRequestDelete, onGoToDashboard }) {
               border: '1px solid var(--blue, #0066FF)',
               borderRadius: 6,
               background: 'rgba(0,102,255,0.06)',
-              color: 'var(--blue, #0066FF)',
+              /* --blue-dark, not --blue: #0066FF on this 6% blue tint is
+                 4.44:1, just under WCAG AA. The border keeps --blue. */
+              color: 'var(--blue-dark, #0044CC)',
               fontWeight: 600, fontSize: '0.78rem',
               cursor: 'pointer',
               display: 'inline-flex', alignItems: 'center', gap: '0.3rem',

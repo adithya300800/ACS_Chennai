@@ -34,8 +34,11 @@ function hashEmail(email) {
 
 // 5 attempts / minute / IP — login. Mounted BEFORE body-parser (at index.js
 // mount point) so abusive callers hit the limiter without parsing their
-// payload. Defends against IP-level floods; corporate NAT risk is mitigated
-// by loginEmailLimiter below.
+// payload. Defends against IP-level floods. Note this floor is per-IP only:
+// everyone behind one corporate NAT shares it, so it can lock out a whole
+// office for a minute after five failed attempts. The account-level
+// `loginEmailLimiter` below adds protection for a single account but does
+// NOT remove that shared-IP floor.
 const loginLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 5,
@@ -46,22 +49,37 @@ const loginLimiter = rateLimit({
   message: { error: 'Too many login attempts. Please wait a minute and try again.' },
 });
 
-// 10 attempts / 15 minutes / IP+email-hash — login. Mounted AFTER body-parser
-// at /api/auth/login so the email is parsed. Defends against credential
-// stuffing against a single account from many IPs (or a single corporate
-// NAT pretending to be many accounts). The email-hash means each unique
-// account gets its own 10/15min bucket, and the IP keeps the floor under
-// attacker-controlled cross-account bursts. See P1-#12 in the production
-// readiness report.
+// 10 attempts / 15 minutes / ACCOUNT (email hash) — login. Mounted AFTER
+// body-parser at /api/auth/login so the email is parsed.
+//
+// Keyed on the account alone, NOT on (IP, account). Keying on the pair gives
+// an attacker who rotates IPs a fresh 10-attempt allowance from every address,
+// which is precisely the distributed credential-stuffing case this limiter
+// exists to stop — so the bucket has to follow the account, not the source.
+// The per-IP `loginLimiter` above still applies underneath, so this is the
+// account-level counter alongside the per-IP floor.
+//
+// Tradeoff, deliberately accepted: because the bucket follows the account, a
+// caller who knows an employee's address can consume the budget and lock that
+// account out for the window. That is the standard cost of per-account
+// limiting; the alternative (per-IP-per-account) leaves the distributed case
+// unprotected. See P1-#12 in the production readiness report.
 const loginEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  // Only FAILED attempts count. Without this a user signing in from several
+  // devices or tabs consumes their own 10/15-min budget and locks themselves
+  // out; it also makes the counter mean what it is named for — failed
+  // attempts, which is what credential stuffing looks like.
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => {
-    const ip = req.ip || 'unknown';
-    const emailHash = hashEmail(req.body && req.body.email);
-    return `${ip}|${emailHash}`;
+    const email = req.body && typeof req.body.email === 'string' ? req.body.email.trim() : '';
+    // No usable email to key on (malformed or missing body): keying all such
+    // requests into one shared bucket would let a single caller exhaust the
+    // budget for everybody, so fall back to the source IP.
+    return email ? `email:${hashEmail(email)}` : `ip:${req.ip || 'unknown'}`;
   },
   validate: { trustProxy: true },
   message: { error: 'Too many login attempts for this account. Please wait and try again.', code: 'LOGIN_THROTTLED' },

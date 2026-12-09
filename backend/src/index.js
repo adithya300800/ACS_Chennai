@@ -86,7 +86,7 @@ const adminEmployeesRoutes = require('./routes/adminEmployees');
 // notification.create. This router is the user-facing preferences surface.
 const notificationsRoutes = require('./routes/notifications');
 const {
-  loginLimiter, refreshLimiter, contactLimiter, sasLimiter,
+  loginLimiter, loginEmailLimiter, refreshLimiter, contactLimiter, sasLimiter,
   exportLimiter, leaveCreateLimiter,
 } = require('./middleware/rateLimit');
 
@@ -402,6 +402,14 @@ function createApp(deps = {}) {
   // Auth: rate-limit per-IP BEFORE routing so abusive callers hit the limiter
   // even if their payload would otherwise be parsed/rejected.
   app.use('/api/auth/login', loginLimiter);
+  // Second line of defence, and the one the route comment in
+  // routes/auth.js describes: an ACCOUNT-level bucket, keyed on the email
+  // hash, so one account cannot be credential-stuffed from many rotating
+  // IPs. Mounted here rather than before the parser because it keys on
+  // `req.body.email`, and express.json() is applied globally above.
+  // It does NOT lift the per-IP floor above — everyone behind one corporate
+  // NAT still shares that bucket, which is a separate decision.
+  app.use('/api/auth/login', loginEmailLimiter);
   app.use('/api/auth/refresh', refreshLimiter);
   app.use('/api/auth', authRoutes);
   // [feat/google-login-allowlist] Parallel "Sign in with Google" path.

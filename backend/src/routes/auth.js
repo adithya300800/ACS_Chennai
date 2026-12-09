@@ -528,8 +528,11 @@ router.post('/zoho/callback', async (req, res) => {
 //
 // Round-9: the IP-only loginLimiter (mounted at /api/auth/login BEFORE
 // body-parser in index.js) remains the first line of defence. A second
-// IP+email-hash limiter (loginEmailLimiter) is mounted AFTER body-parser
-// at the same path to defend against corporate-NAT credential stuffing.
+// limiter (loginEmailLimiter) is mounted AFTER body-parser at the same path
+// and is keyed on the ACCOUNT (email hash), so credential stuffing against
+// one account from many rotating IPs is capped at 10 attempts / 15 min. It
+// does not lift the shared-IP floor, so a corporate NAT still shares that
+// bucket.
 router.post('/login', async (req, res) => {
   const prisma = req.app.get('prisma');
   const { email, password } = req.body;

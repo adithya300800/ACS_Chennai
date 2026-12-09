@@ -19,6 +19,11 @@
   --blue-dark:   #0044CC;
   --blue-light:  #3385FF;
   --amber:       #F59E0B;
+  /* Darker amber for amber that carries TEXT or sits under white text.
+     #F59E0B is only 2.14:1 against white, so the amber metric text and the
+     white-on-amber button both failed WCAG AA; #B45309 reaches 5.0:1 both
+     ways. Same idea as --blue-dark above. */
+  --amber-dark:  #B45309;
   --shadow-sm:   0 2px 8px rgba(0,0,0,0.06);
   --shadow-md:   0 8px 24px rgba(0,0,0,0.08);
   --shadow-lg:   0 16px 40px rgba(0,0,0,0.10);
@@ -177,7 +182,7 @@ nav a {
   letter-spacing: 0.01em;
 }
 nav a:hover { color: var(--navy); background: var(--light-gray); }
-nav a.active { color: var(--blue); background: rgba(0,102,255,0.06); border-bottom: 2px solid var(--blue); font-weight: 700; }
+nav a.active { color: var(--blue-dark); background: rgba(0,102,255,0.06); border-bottom: 2px solid var(--blue); font-weight: 700; }
 .nav-cta {
   background: var(--blue) !important;
   color: var(--white) !important;
@@ -328,12 +333,12 @@ nav a.active { color: var(--blue); background: rgba(0,102,255,0.06); border-bott
   box-shadow: var(--shadow-md);
 }
 .btn-amber {
-  background: var(--amber);
+  background: var(--amber-dark);
   color: var(--white);
   box-shadow: 0 2px 12px rgba(245,158,11,0.3);
 }
 .btn-amber:hover {
-  background: #FBBF24;
+  background: #92400E;
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(245,158,11,0.4);
 }
@@ -542,7 +547,7 @@ nav a.active { color: var(--blue); background: rgba(0,102,255,0.06); border-bott
 .project-tag {
   display: inline-block;
   background: rgba(0,102,255,0.08);
-  color: var(--blue);
+  color: var(--blue-dark);
   font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -566,7 +571,7 @@ nav a.active { color: var(--blue); background: rgba(0,102,255,0.06); border-bott
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-weight: 700;
   font-size: 0.88rem;
-  color: var(--amber);
+  color: var(--amber-dark);
 }
 
 /* ===== BLOG CARDS ===== */
@@ -609,7 +614,9 @@ nav a.active { color: var(--blue); background: rgba(0,102,255,0.06); border-bott
 .job-tags { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
 .job-tag {
   background: rgba(0,102,255,0.07);
-  color: var(--blue);
+  /* Same pattern as .project-tag: --blue is 4.36:1 on this tint, just under
+     AA. --blue-dark is 7.0:1. */
+  color: var(--blue-dark);
   font-size: 0.7rem;
   font-weight: 700;
   padding: 0.18rem 0.55rem;
@@ -813,7 +820,8 @@ select.form-input { appearance: none; cursor: pointer; }
 .contact-sla-eyebrow {
   font-size: 0.82rem;
   font-weight: 700;
-  color: var(--amber);
+  /* 2.0:1 with --amber on this tint; --amber-dark clears AA. */
+  color: var(--amber-dark);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   margin-bottom: 0.4rem;
@@ -867,8 +875,13 @@ select.form-input { appearance: none; cursor: pointer; }
   padding: 0.3rem 0.7rem;
   font-size: 0.76rem;
   font-weight: 700;
-  color: var(--amber);
+  /* --amber (#F59E0B) is 2.0:1 on this tint; --amber-dark is 5.0:1. */
+  color: var(--amber-dark);
 }
+/* The SAME class is used inside the dark navy footer (Footer.jsx), where the
+   relationship inverts: --amber is 8.3:1 on #0B1929 but --amber-dark is only
+   3.5:1. Scope the dark ground back to the original token. */
+.footer-col .trust-badge { color: var(--amber); }
 
 /* ===== WHY JOIN US ===== */
 .benefit-card {
@@ -926,7 +939,12 @@ footer {
   flex-wrap: wrap;
   gap: 0.8rem;
 }
-.footer-bottom p { font-size: 0.8rem; color: rgba(255,255,255,0.35); margin: 0; }
+.footer-bottom p { font-size: 0.8rem; color: rgba(255,255,255,0.55); margin: 0; }
+/* The Privacy Policy link sits in .footer-bottom, not .footer-col, so it
+   had no colour rule at all and fell back to the browser default link
+   blue (#0000EE) — 1.88:1 on the navy footer. Match .footer-col a. */
+.footer-bottom a { font-size: 0.82rem; color: rgba(255,255,255,0.7); transition: color 0.2s ease; }
+.footer-bottom a:hover { color: var(--blue-light); }
 .footer-social { display: flex; gap: 0.75rem; }
 .footer-social a {
   width: 34px; height: 34px;
@@ -1214,6 +1232,13 @@ footer {
 /* Main Content Area */
 .portal-main {
   flex: 1;
+  /* A flex item defaults to `min-width: auto`, which refuses to shrink below
+     its content's min-content width. The topbar's greeting/date/avatar cluster
+     is wider than a 390px phone, so the whole layout was pushed wider than the
+     viewport and every portal page scrolled sideways. `min-width: 0` lets this
+     item shrink to the available width; the greeting and date already ellipsize
+     at <=480px, so they absorb the difference instead of the page overflowing. */
+  min-width: 0;
   margin-left: 240px;
   display: flex;
   flex-direction: column;
@@ -1235,7 +1260,7 @@ footer {
   top: 0;
   z-index: 50;
 }
-.portal-topbar-left { display: flex; align-items: center; gap: 1rem; }
+.portal-topbar-left { display: flex; align-items: center; gap: 1rem; min-width: 0; }
 .portal-mobile-menu {
   display: none;
   background: none;
@@ -2538,7 +2563,14 @@ footer {
    badge keep its full content width; the title div (with
    `flex: 1 1 auto` + `min-width: 0`) then gives way and ellipsizes
    correctly via `.dpr-card-title { overflow: hidden }`. */
-.dpr-card-header > div:last-child {
+/* The `:not(:first-child)` matters: on cards whose header has no badge
+   (Employee Support, for example) the title wrapper is the ONLY child, so it
+   matches `:first-child` and `:last-child` at once and this `flex-shrink: 0`
+   used to win over the `flex: 1 1 auto` above — leaving the title unable to
+   shrink and pushing the card past the viewport on a phone. Excluding the
+   first child keeps the badge behaviour intact (a badge is last but never
+   first) while letting a badge-less title shrink again. */
+.dpr-card-header > div:last-child:not(:first-child) {
   flex-shrink: 0;
 }
 
@@ -3386,7 +3418,11 @@ footer {
   .dashboard-attendance-aside { border-left: 0; padding-left: 0; border-top: 1px solid rgba(0, 102, 255, 0.18); padding-top: 1rem; }
 }
 @media (max-width: 640px) {
-  .dashboard-grid { grid-template-columns: 1fr; }
+  /* `1fr` resolves to `minmax(auto, 1fr)`, and that `auto` floor is the
+     content's min-content width — so a single wide card still forced the
+     track to ~385px inside a 294px box and the page scrolled sideways.
+     `minmax(0, 1fr)` removes the floor so the track fits the container. */
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
   .dashboard-card-wide { grid-column: span 1; }
 }
 
@@ -3870,6 +3906,10 @@ footer {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  /* min-width: 0 so the cluster (bell + date + avatar) can shrink on a narrow
+     phone instead of forcing the topbar wider than the viewport. See the note
+     on .portal-main. */
+  min-width: 0;
   /* SOL-P2#19 live-deploy fix: see .user-menu above. The cluster wraps
      the avatar; without overflow: visible the global * rule still clips
      the dropdown through this intermediate ancestor. */
@@ -5432,8 +5472,12 @@ footer {
 /* === TRAINING RESPONSIVE === */
 @media (max-width: 768px) {
   .training-page { padding: 1rem; }
-  .training-stats { grid-template-columns: repeat(3, 1fr); }
-  .training-stats-admin { grid-template-columns: repeat(2, 1fr); }
+  /* Two stat columns fit a 390px phone; three needed ~108px each plus gaps
+     and pushed the page sideways. `minmax(0, 1fr)` (not a bare `1fr`, whose
+     `auto` floor is the content's min-content width) keeps the tracks inside
+     the container. */
+  .training-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .training-stats-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .training-card { flex-direction: column; align-items: stretch; }
   .training-card-side { justify-content: flex-start; }
   .training-form-row { grid-template-columns: 1fr; }

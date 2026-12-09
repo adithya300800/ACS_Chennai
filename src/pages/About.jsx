@@ -49,7 +49,7 @@ export default function About() {
         <div className="about-grid">
           <div>
             <p className="body-lg reveal" data-reveal style={{ marginBottom: '1.5rem' }}>
-              With <strong style={{ color: 'var(--amber)' }}>35+ years of experience</strong>, ACS Chennai delivers construction project management consultancy across the full project lifecycle. We manage civil engineering and industrial projects from concept through to handover — with a focus on quality, safety, schedule, and cost control at every stage.
+              With <strong style={{ color: 'var(--amber-dark)' }}>35+ years of experience</strong>, ACS Chennai delivers construction project management consultancy across the full project lifecycle. We manage civil engineering and industrial projects from concept through to handover — with a focus on quality, safety, schedule, and cost control at every stage.
             </p>
             <p className="body-md reveal" data-reveal style={{ marginBottom: '2rem' }}>
               Based in Oragadam, Chennai, we have delivered advisory roles and PMC mandates for leading chemical manufacturers, pharmaceutical companies, real estate developers, data centre operators, and logistics operators across Tamil Nadu and South India. Our team brings site-tested processes and hands-on expertise to every engagement.
