@@ -684,7 +684,7 @@ function startServer({ app, prisma }) {
     console.error('[unhandledRejection]', {
       code: reason?.code,
       name: reason?.name,
-      message: reason?.message?.split('\n')[0],
+      message: describeError(reason),
     });
   });
   process.on('uncaughtException', (err) => {

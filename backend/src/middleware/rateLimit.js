@@ -23,7 +23,10 @@ async function onLimitReached(req, res, _next, options) {
     requestId: req.id,
     route: req.originalUrl || req.url,
     method: req.method,
-    limit: options?.max,
+    // express-rate-limit resolves `config.limit` and treats `max` as the
+    // legacy alias — read both so a limiter written either way reports its real
+    // ceiling instead of `undefined`.
+    limit: options?.max ?? options?.limit,
     windowMs: options?.windowMs,
   }, 'rate.limited');
 

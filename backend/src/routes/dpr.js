@@ -830,13 +830,13 @@ router.post('/', async (req, res) => {
     const bindingLost = photoBindingLostResponse(err);
     if (bindingLost) {
       log.warn({
-      source: 'dpr',
-      errorCode: 'DPR_PHOTO_BINDING_LOST',
-      requestId: req.id,
-      employeeHash: hashIdentifier(req.employeeId),
-      expected: err.expected,
-      bound: err.bound,
-    }, 'dpr.photo_binding_lost');
+        source: 'dpr',
+        errorCode: 'DPR_PHOTO_BINDING_LOST',
+        requestId: req.id,
+        employeeHash: hashIdentifier(req.employeeId),
+        expected: err.expected,
+        bound: err.bound,
+      }, 'dpr.photo_binding_lost');
       return res.status(bindingLost.status).json(bindingLost.body);
     }
     // Log the Prisma error code + meta only — never the full request body
@@ -1886,13 +1886,13 @@ router.put('/:id', async (req, res) => {
     const bindingLost = photoBindingLostResponse(err);
     if (bindingLost) {
       log.warn({
-      source: 'dpr',
-      errorCode: 'DPR_PHOTO_BINDING_LOST',
-      requestId: req.id,
-      employeeHash: hashIdentifier(req.employeeId),
-      expected: err.expected,
-      bound: err.bound,
-    }, 'dpr.photo_binding_lost');
+        source: 'dpr',
+        errorCode: 'DPR_PHOTO_BINDING_LOST',
+        requestId: req.id,
+        employeeHash: hashIdentifier(req.employeeId),
+        expected: err.expected,
+        bound: err.bound,
+      }, 'dpr.photo_binding_lost');
       return res.status(bindingLost.status).json(bindingLost.body);
     }
     // PII redaction (P1-7) — log Prisma code only
@@ -3229,22 +3229,22 @@ router.patch('/:id/photos/:photoId', asyncHandler(async (req, res) => {
         readUrl = sasUrl;
       } else {
         log.warn({
-      source: 'dpr',
-      errorCode: 'DPR_PHOTO_BLOB_NOT_FOUND',
-      requestId: req.id,
-      photoId,
-      ulid: updated.ulid,
-      container: photo.container,
-    }, 'dpr.photo_blob_not_found');
+          source: 'dpr',
+          errorCode: 'DPR_PHOTO_BLOB_NOT_FOUND',
+          requestId: req.id,
+          photoId,
+          ulid: updated.ulid,
+          container: photo.container,
+        }, 'dpr.photo_blob_not_found');
       }
     } catch (err) {
       log.warn({
-      source: 'dpr',
-      errorCode: 'DPR_PHOTO_RESOLVE_THREW',
-      requestId: req.id,
-      photoId,
-      errMessage: describeError(err),
-    }, 'dpr.photo_resolve_threw');
+        source: 'dpr',
+        errorCode: 'DPR_PHOTO_RESOLVE_THREW',
+        requestId: req.id,
+        photoId,
+        errMessage: describeError(err),
+      }, 'dpr.photo_resolve_threw');
     }
 
     res.json({ ...updated, readUrl });

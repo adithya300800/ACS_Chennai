@@ -425,15 +425,19 @@ adminRouter.post('/resend-stuck', asyncHandler(async (req, res) => {
   const prisma = getPrisma(req);
   try {
     const result = await resendStuckPendingPayslips(prisma);
+    // This one success line IS durable on purpose: an admin triggering a bulk
+    // resend emails every affected employee, so it is an audit event, not a
+    // send confirmation (those stay stdout-only because EmailLog records them).
+    // It previously passed no message argument, so lib/log wrote
+    // `message: ""` — the exact shape describeError() exists to eliminate.
     log.info({
       source: 'payslip',
       requestId: req.id,
-      action: 'resend-stuck',
       adminHash: hashIdentifier(req.employeeId),
       scanned: result.scanned,
       sent: result.sent,
       failed: result.failed,
-    });
+    }, 'payslip.resend_stuck_triggered');
     res.json({
       ok: true,
       scanned: result.scanned,
