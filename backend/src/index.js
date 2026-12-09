@@ -18,6 +18,7 @@ const helmet = require('helmet');
 const { randomUUID } = require('crypto');
 const { PrismaClient } = require('@prisma/client');
 
+const { describeError } = require('./lib/errors');
 const authRoutes = require('./routes/auth');
 const attendanceRoutes = require('./routes/attendance');
 const dprRoutes = require('./routes/dpr');
@@ -618,7 +619,7 @@ function createApp(deps = {}) {
       status,
       code: err?.code,
       name: err?.name,
-      message: err?.message?.split('\n')[0],
+      message: describeError(err),
     });
 
     // Round-40 #2: durable log row for every thrown error. Body, query,
@@ -648,7 +649,7 @@ function createApp(deps = {}) {
         status,
         code: err?.code,
         name: err?.name,
-        message: err?.message?.split('\n')[0],
+        message: describeError(err),
         body: req.body,    // redact() runs server-side inside log.error
         query: req.query,
         headers: {
@@ -691,14 +692,14 @@ function startServer({ app, prisma }) {
     console.error('[unhandledRejection]', {
       code: reason?.code,
       name: reason?.name,
-      message: reason?.message?.split('\n')[0],
+      message: describeError(reason),
     });
   });
   process.on('uncaughtException', (err) => {
     console.error('[uncaughtException]', {
       code: err?.code,
       name: err?.name,
-      message: err?.message?.split('\n')[0],
+      message: describeError(err),
     });
     // Best-effort shutdown
     prisma.$disconnect().catch(() => {}).finally(() => process.exit(1));

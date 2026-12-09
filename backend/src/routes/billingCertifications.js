@@ -346,13 +346,20 @@ async function getAssignedProjectIds(prisma, employeeId, logCtx = {}) {
     safeFind('assigned.variation',
       prisma.variationOrder.findMany({
         distinct: ['projectId'],
-        where: { raisedById: employeeId, projectId: { not: null } },
+        // VariationOrder.projectId is NOT nullable, so `{ not: null }` is an
+        // invalid filter and Prisma throws "Argument `not` must not be null".
+        // safeFind swallows it into [], which silently drops every
+        // variation-only project from the assigned set — and that set gates a
+        // 404 on the certification detail endpoint, so the employee gets
+        // "not found" for a certification that is theirs.
+        where: { raisedById: employeeId },
         select: { projectId: true },
       })),
     safeFind('assigned.drawing',
       prisma.drawing.findMany({
         distinct: ['projectId'],
-        where: { issuedById: employeeId, projectId: { not: null } },
+        // Same as above: Drawing.projectId is NOT nullable.
+        where: { issuedById: employeeId },
         select: { projectId: true },
       })),
   ]);

@@ -15,10 +15,14 @@
 // but this module logs structured `[email]` lines and returns
 // `{ ok: false, error, statusCode }` on any failure so a single misconfigured
 // send can't crash the user-facing request. The audit trail lives in
-// EmailLog (written by the caller); this module only logs to stdout.
+// EmailLog (written by the caller). Failures are ALSO written to app_log via
+// lib/log (durable); only the success line stays stdout-only, because
+// EmailLog already records it and we do not want two rows per send.
 
 const { Resend } = require('resend');
 const { hashIdentifier } = require('./pii');
+const { describeError } = require('./errors');
+const log = require('./log');
 
 // All env vars are required for a working send. They stay backend-only —
 // the frontend never reads these (no VITE_ prefix). Reuse the same names
@@ -71,15 +75,15 @@ function escapeHtml(value) {
 async function sendEmail({ to, subject, html, replyTo }) {
   const recipientHash = hashIdentifier(to);
   if (!isConfigured()) {
-    console.log('[email] skipped (not configured)', { recipient: recipientHash, subject });
+    log.warn({ source: 'email', errorCode: 'EMAIL_NOT_CONFIGURED', recipient: recipientHash, subject }, 'email.skipped');
     return { ok: false, error: 'NOT_CONFIGURED', statusCode: 0 };
   }
   if (!to || typeof to !== 'string' || !to.includes('@')) {
-    console.warn('[email] skipped (no address)', { recipient: recipientHash, subject });
+    log.warn({ source: 'email', errorCode: 'EMAIL_NO_ADDRESS', recipient: recipientHash, subject }, 'email.skipped');
     return { ok: false, error: 'NO_ADDRESS', statusCode: 0 };
   }
   if (!subject || !html) {
-    console.warn('[email] skipped (missing subject or html)', { recipient: recipientHash });
+    log.warn({ source: 'email', errorCode: 'EMAIL_INVALID_PAYLOAD', recipient: recipientHash }, 'email.skipped');
     return { ok: false, error: 'INVALID_PAYLOAD', statusCode: 0 };
   }
 
@@ -97,13 +101,15 @@ async function sendEmail({ to, subject, html, replyTo }) {
       ...(replyTo ? { replyTo } : {}),
     });
     if (error) {
-      console.error('[email] send failed', {
+      log.error({
+        source: 'email',
+        errorCode: 'EMAIL_SEND_FAILED',
         recipient: recipientHash,
         subject,
         statusCode: error.statusCode,
-        message: error.message?.split('\n')[0],
         name: error.name,
-      });
+        message: describeError(error),
+      }, 'email.send_failed');
       return { ok: false, error: error.message || 'UNKNOWN', statusCode: error.statusCode || 0 };
     }
     console.log('[email] sent', {
@@ -115,12 +121,14 @@ async function sendEmail({ to, subject, html, replyTo }) {
   } catch (err) {
     // The Resend SDK normally returns errors via the `{ error }` destructure,
     // but unexpected throws (network drop, malformed payload) land here.
-    console.error('[email] send threw', {
+    log.error({
+      source: 'email',
+      errorCode: 'EMAIL_SEND_THREW',
       recipient: recipientHash,
       subject,
       code: err?.code,
-      message: err?.message?.split('\n')[0],
-    });
+      message: describeError(err),
+    }, 'email.send_threw');
     return { ok: false, error: err?.message || 'UNKNOWN', statusCode: err?.statusCode || 0 };
   }
 }

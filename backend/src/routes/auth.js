@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const { hashIdentifier } = require('../lib/pii');
+const log = require('../lib/log');
 // [feat/google-login-allowlist] Shared provisioning helper — owns the
 // P2002 race-safe re-fetch dance so the Zoho path here and the
 // (upcoming) Google path in routes/googleAuth.js cannot drift. The
@@ -666,10 +667,17 @@ router.post('/refresh', async (req, res) => {
       const killed = await revokeAllRefreshTokensForEmployee(prisma, row.employeeId, {
         reason: 'refresh_token_reuse',
       });
-      console.warn('[refresh] token reuse detected — all sessions revoked', {
+      // Security event: a spent refresh token was replayed. This revokes every
+      // live session for the employee, so it must be durable — it was
+      // console-only before, which meant the one signal that a token had been
+      // stolen left no trace.
+      log.warn({
+        source: 'auth',
+        errorCode: 'REFRESH_TOKEN_REUSE',
+        requestId: req.id,
         employeeIdHash: hashIdentifier(row.employeeId),
         sessionsRevoked: killed,
-      });
+      }, 'auth.refresh_token_reuse');
       return res.status(401).json({
         error: 'Refresh token already used — all sessions have been signed out',
         code: 'REFRESH_REUSED',

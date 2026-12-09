@@ -79,6 +79,8 @@
 'use strict';
 
 const crypto = require('crypto');
+const log = require('./log');
+const { hashIdentifier } = require('./pii');
 
 const IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
 const MAX_KEY_LENGTH = 200;
@@ -198,12 +200,36 @@ function tryReplay(req) {
   const cached = cache.get(cacheKey);
   if (!cached) return { key, bodyHash, miss: true };
   if (cached.bodyHash !== bodyHash) {
+    // Same key, different body. A client bug, or a leaked key being used to
+    // probe the cache (DR-006). Previously invisible: the caller emitted the
+    // 409 and nothing recorded that it happened.
+    log.warn({
+      source: 'idempotency',
+      errorCode: 'IDEMPOTENCY_MISMATCH',
+      requestId: req.id,
+      route: req.originalUrl || req.url,
+      method: req.method,
+      // The key is caller-supplied (up to 200 arbitrary chars) and this module
+      // treats leaked keys as a security concern, so persist a salted hash —
+      // enough to correlate rows for the same key, never the key itself.
+      // pii.redact() keys off field NAME and would not have caught this.
+      keyHash: hashIdentifier(key),
+    }, 'idempotency.mismatch');
     return { key, bodyHash, mismatch: true, cached };
   }
   if (Date.now() - cached.savedAt > IDEMPOTENCY_TTL_MS) {
     cache.delete(cacheKey);
     return { key, bodyHash, miss: true };
   }
+  log.info({
+    source: 'idempotency',
+    errorCode: 'IDEMPOTENCY_REPLAY',
+    requestId: req.id,
+    route: req.originalUrl || req.url,
+    method: req.method,
+    // Caller-supplied; hashed for the same reason as the mismatch site above.
+    keyHash: hashIdentifier(key),
+  }, 'idempotency.replay');
   return { key, bodyHash, replay: true, cached };
 }
 
@@ -565,6 +591,38 @@ async function compactIdempotencyRecords({
   };
 }
 
+/**
+ * Wrap the durable reservation API so every replay / mismatch / conflict is
+ * recorded in app_log, without editing reserve()'s eight internal return
+ * paths. The DR-020 path persists state in `request_dedupe`, but that table is
+ * the mechanism, not an operator-facing event trail.
+ *
+ * The legacy branch (`legacy: true`) delegates to tryReplay, which already
+ * logged the decision — skip it here so a single request never writes twice.
+ */
+async function reserveLogged(args) {
+  const result = await reserve(args);
+  if (result && !result.legacy) {
+    const req = args && args.req;
+    const base = {
+      source: 'idempotency',
+      requestId: req && req.id,
+      route: req && (req.originalUrl || req.url),
+      method: req && req.method,
+      // Caller-supplied; hashed for the same reason as tryReplay above.
+      keyHash: hashIdentifier(result.key),
+    };
+    if (result.mismatch) {
+      log.warn({ ...base, errorCode: 'IDEMPOTENCY_MISMATCH' }, 'idempotency.mismatch');
+    } else if (result.conflict) {
+      log.warn({ ...base, errorCode: 'IDEMPOTENCY_CONFLICT', poisoned: !!result.poisoned }, 'idempotency.conflict');
+    } else if (result.replay) {
+      log.info({ ...base, errorCode: 'IDEMPOTENCY_REPLAY' }, 'idempotency.replay');
+    }
+  }
+  return result;
+}
+
 module.exports = {
   // Legacy in-memory API (DPR + DR-012 inspection). Kept unchanged so
   // the round-10 unit tests + the DR-012 test suite pass without
@@ -574,7 +632,7 @@ module.exports = {
   _clearCache,
   // [DR-020] Durable reservation API. New callers (billing COP +
   // inspection, going forward) use these.
-  reserve,
+  reserve: reserveLogged,
   complete,
   fail,
   release,

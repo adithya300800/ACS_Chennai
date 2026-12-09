@@ -8,7 +8,8 @@ const router = express.Router();
 const { tryReplay: tryIdempotentReplay, recordSuccess: recordIdempotentSuccess } = require('../lib/idempotency');
 const { requireAuth, requireFreshAdmin, requireAdmin } = require('../middleware/auth');
 const { generateReadSASUrl, verifyBlobExists, CONTENT_TYPE_EXT } = require('../lib/blobStorage');
-const { mapPrismaError, parseStrictISODate, parseISODateTime, toDateOnly } = require('../lib/errors');
+const { mapPrismaError, describeError, parseStrictISODate, parseISODateTime, toDateOnly } = require('../lib/errors');
+const log = require('../lib/log');
 // Round-27: shared IST date helpers. The `month` query shortcut on the list
 // endpoint uses `getMonthRangeUtc` to expand `?month=YYYY-MM` into a
 // half-open [gte, lt) `reportDate` window aligned to the company's
@@ -828,11 +829,14 @@ router.post('/', async (req, res) => {
     // re-uploading. 409, never 500, and never the generic prisma mapping.
     const bindingLost = photoBindingLostResponse(err);
     if (bindingLost) {
-      console.warn('DPR create rolled back — photo binding lost', {
+      log.warn({
+        source: 'dpr',
+        errorCode: 'DPR_PHOTO_BINDING_LOST',
+        requestId: req.id,
         employeeHash: hashIdentifier(req.employeeId),
         expected: err.expected,
         bound: err.bound,
-      });
+      }, 'dpr.photo_binding_lost');
       return res.status(bindingLost.status).json(bindingLost.body);
     }
     // Log the Prisma error code + meta only — never the full request body
@@ -1881,11 +1885,14 @@ router.put('/:id', async (req, res) => {
     // re-uploading. 409, never 500, and never the generic prisma mapping.
     const bindingLost = photoBindingLostResponse(err);
     if (bindingLost) {
-      console.warn('DPR update rolled back — photo binding lost', {
+      log.warn({
+        source: 'dpr',
+        errorCode: 'DPR_PHOTO_BINDING_LOST',
+        requestId: req.id,
         employeeHash: hashIdentifier(req.employeeId),
         expected: err.expected,
         bound: err.bound,
-      });
+      }, 'dpr.photo_binding_lost');
       return res.status(bindingLost.status).json(bindingLost.body);
     }
     // PII redaction (P1-7) — log Prisma code only
@@ -3221,17 +3228,23 @@ router.patch('/:id/photos/:photoId', asyncHandler(async (req, res) => {
         const { sasUrl } = await generateReadSASUrl(photo.container, resolved.blobName);
         readUrl = sasUrl;
       } else {
-        console.warn('[dpr] replace photo: blob not found at canonical or legacy path; returning photo without readUrl', {
+        log.warn({
+          source: 'dpr',
+          errorCode: 'DPR_PHOTO_BLOB_NOT_FOUND',
+          requestId: req.id,
           photoId,
           ulid: updated.ulid,
           container: photo.container,
-        });
+        }, 'dpr.photo_blob_not_found');
       }
     } catch (err) {
-      console.warn('[dpr] replace photo: resolvePhotoBlobAddress/ReadSAS threw; returning photo without readUrl', {
+      log.warn({
+        source: 'dpr',
+        errorCode: 'DPR_PHOTO_RESOLVE_THREW',
+        requestId: req.id,
         photoId,
-        errMessage: err?.message?.split('\n')[0],
-      });
+        errMessage: describeError(err),
+      }, 'dpr.photo_resolve_threw');
     }
 
     res.json({ ...updated, readUrl });
@@ -3243,13 +3256,16 @@ router.patch('/:id/photos/:photoId', asyncHandler(async (req, res) => {
         message: 'Evidence can only be replaced while the report is a draft',
       });
     }
-    console.error('[dpr] replace photo failed', {
+    log.error({
+      source: 'dpr',
+      errorCode: 'DPR_PHOTO_REPLACE_FAILED',
+      requestId: req.id,
       employeeHash: hashIdentifier(req.employeeId),
       dprId,
       photoId,
       errCode: err?.code,
-      errMessage: err?.message?.split('\n')[0],
-    });
+      errMessage: describeError(err),
+    }, 'dpr.photo_replace_failed');
     const mapped = mapPrismaError(err);
     if (mapped) return res.status(mapped.status).json({ error: mapped.message, code: mapped.code });
     res.status(500).json({ error: 'Failed to replace photo' });

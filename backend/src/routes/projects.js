@@ -747,7 +747,14 @@ router.get('/', asyncHandler(async (req, res) => {
           'projects.assigned.drawing',
           () => prisma.drawing.findMany({
             distinct: ['projectId'],
-            where: { issuedById: req.employeeId, projectId: { not: null } },
+            // Drawing.projectId is NOT nullable, so `projectId: { not: null }`
+            // is an invalid filter — Prisma rejects it with "Argument `not`
+            // must not be null" and the whole fan-out threw on every call.
+            // safeAsync swallowed it into a `[]` fallback, so drawings were
+            // silently dropped from the assigned-projects set. The clause was
+            // redundant anyway; the sibling queries need it because their
+            // projectId IS nullable.
+            where: { issuedById: req.employeeId },
             select: { projectId: true },
           }),
           { requestId: req.id, employeeHash: hashIdentifier(req.employeeId), fallback: [] },
