@@ -120,17 +120,35 @@ describe('DR-031 — leaveRules inclusive overlap semantic', () => {
       reason: 'family event',
     });
 
+    // The clock is pinned. `validateCreatePayload` defaults `now` to the real
+    // time and rejects a leave whose end date is more than `maxPastDays` (90)
+    // in the past — so a hardcoded 2026-09-04 fixture silently rots out of the
+    // window. It did, on 2026-12-04, and the first deploy after that date
+    // (2026-12-09) failed on this assertion while the validator was behaving
+    // exactly as designed. Pinning `now` keeps the block about the date
+    // SEMANTIC, which is what it exists to pin, instead of about the calendar.
+    const NOW = day('2026-09-01');
+
     it('accepts a one-day leave (start == end)', () => {
-      const result = validateCreatePayload(basePayload());
+      const result = validateCreatePayload(basePayload(), { now: NOW });
       expect(result.ok).toBe(true);
       expect(result.value.startDate.getTime()).toBe(day('2026-09-04').getTime());
       expect(result.value.endDate.getTime()).toBe(day('2026-09-04').getTime());
     });
 
     it('rejects when endDate < startDate', () => {
-      const result = validateCreatePayload({ ...basePayload(), endDate: '2026-09-03' });
+      const result = validateCreatePayload({ ...basePayload(), endDate: '2026-09-03' }, { now: NOW });
       expect(result.ok).toBe(false);
       expect(result.code).toBe('INVALID_DATE_RANGE');
+    });
+
+    it('still rejects a leave that ended more than maxPastDays ago', () => {
+      // The window the fixture above used to fall out of, pinned directly so
+      // the rule stays covered now that the other assertions no longer depend
+      // on the real clock.
+      const result = validateCreatePayload(basePayload(), { now: day('2027-06-01') });
+      expect(result.ok).toBe(false);
+      expect(result.code).toBe('PAST_DATE');
     });
   });
 
