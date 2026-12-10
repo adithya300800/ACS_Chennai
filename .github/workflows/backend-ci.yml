@@ -73,13 +73,15 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://acs:acspw@localhost:5432/acs_portal
+      # The Prisma schema declares `directUrl = env("DIRECT_DATABASE_URL")`, so
+      # prisma refuses to run at all without it. Mirrors backend-deploy.yml.
+      DIRECT_DATABASE_URL: postgresql://acs:acspw@localhost:5432/acs_portal
       # Setting this is what stops the DB-backed suites skipping themselves.
       THROW_AWAY_DATABASE_URL: postgresql://acs:acspw@localhost:5432/acs_portal
-      # Required at module load by src/middleware/auth.js and src/lib/pii.js —
-      # they fail fast rather than defaulting to something insecure. Test-only
-      # values, never reused anywhere else.
-      ALLOWED_ORIGINS: http://localhost:3000
-      FRONTEND_URL: http://localhost:3000
+      # JWT_SECRET / JWT_REFRESH_SECRET / PII_LOG_SALT / ALLOWED_ORIGINS /
+      # FRONTEND_URL are deliberately NOT set here: backend/__tests__/jest.setup.js
+      # already defaults every one of them, and putting test-shaped secrets in a
+      # workflow file trips the gitleaks `generic-api-key` rule (it did).
 
     steps:
       - name: Checkout

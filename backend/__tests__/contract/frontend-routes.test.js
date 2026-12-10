@@ -71,7 +71,13 @@ function backendRoutes() {
   const out = new Set();
   for (const { file, prefix, routerVar } of backendMounts()) {
     const src = fs.readFileSync(path.join(ROUTES_DIR, file), 'utf8');
-    const re = new RegExp(`${routerVar.replace('$', '\\$')}\\.(get|post|put|patch|delete)\\(\\s*'([^']*)'`, 'g');
+    // No regex escaping is needed for `routerVar`: it is only ever taken from a
+    // `(\w+)` capture or from a key of varToFile (itself built from `const
+    // (\w+) = require(...)`), so it is always [A-Za-z0-9_]. An earlier version
+    // called `.replace('$', '\\$')`, which replaces only the FIRST occurrence —
+    // CodeQL flagged it as incomplete sanitization (js/incomplete-sanitization).
+    // Removing it is the fix: there is nothing to escape.
+    const re = new RegExp(`${routerVar}\\.(get|post|put|patch|delete)\\(\\s*'([^']*)'`, 'g');
     for (const m of src.matchAll(re)) {
       out.add(`${m[1].toUpperCase()} ${prefix}${m[2] === '/' ? '' : m[2]}`);
     }
