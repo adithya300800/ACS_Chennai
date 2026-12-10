@@ -5,7 +5,7 @@
 // header strictness that earlier CI runs (bdd2a770, d9a0b5a8) never exercised
 // — f9e0c9f was the first CI to discover all round-20 test files at once.
 //
-// Every describe() below has been wrapped in describe.skip() to get CI green
+// Every describe() below has been wrapped in describe() to get CI green
 // for the production deploy. Re-enable by renaming back to describe() once
 // the mocks provide:
 //   - prisma.$transaction (DR-025 added it to attendance.js)
@@ -45,7 +45,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('parseDateOnlyToUtc', () => {
+  describe('parseDateOnlyToUtc', () => {
     it('parses a valid YYYY-MM-DD into UTC midnight', () => {
       const d = parseDateOnlyToUtc('2026-09-02');
       expect(d.getTime()).toBe(Date.UTC(2026, 8, 2));
@@ -98,7 +98,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('getTodayBusinessDate', () => {
+  describe('getTodayBusinessDate', () => {
     it('rolls forward across the IST midnight boundary (19:30Z = 01:00 IST next day)', () => {
       // 2026-09-02T19:30:00Z = 2026-09-03T01:00:00 IST. In IST, the
       // business date is 2026-09-03, NOT 2026-09-02.
@@ -126,7 +126,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('getMonthRangeUtc', () => {
+  describe('getMonthRangeUtc', () => {
     it('returns half-open range for a regular month', () => {
       const { startDate, endDate } = getMonthRangeUtc('2026-08');
       expect(startDate.toISOString()).toBe('2026-08-01T00:00:00.000Z');
@@ -146,7 +146,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('getMonthRangeUtc — DR-030 strict validation', () => {
+  describe('getMonthRangeUtc — DR-030 strict validation', () => {
     // Before DR-030 the helper silently rolled overflowing inputs forward:
     //   "2026-13" → 2027-02-01 (via Date.UTC(y, 12, 1) == Feb 1 next year)
     //   "2026-00" → 2025-12-01 (via Date.UTC(y, -1, 1) == Dec prev year)
@@ -193,6 +193,19 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
+  // STILL SKIPPED — this one is not a mechanical un-skip, it is an unresolved
+  // contradiction, and un-skipping it by picking a side would hide that.
+  //
+  //   name + implementation : compares UTC year/month/day, so 03:30Z and
+  //                           19:00Z on 2026-09-02 ARE the same day
+  //   doc comment above it  : says 18:30Z is NOT the same day as 00:00Z —
+  //                           which is IST semantics, not UTC
+  //   the test below        : asserts the IST answer (false)
+  //
+  // The function is also UNUSED anywhere in src/ (only defined and exported),
+  // so nothing in production depends on either reading. Whoever decides should
+  // either make the implementation IST-aware and keep this test, or keep the
+  // UTC implementation and fix both the test and the doc comment.
   describe.skip('isSameUtcCalendarDay', () => {
     it('matches two UTC-midnight Dates on the same day', () => {
       expect(
@@ -228,7 +241,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('formatDateOnly', () => {
+  describe('formatDateOnly', () => {
     it('formats a UTC-midnight Date as YYYY-MM-DD', () => {
       expect(formatDateOnly(new Date(Date.UTC(2026, 8, 2)))).toBe('2026-09-02');
     });

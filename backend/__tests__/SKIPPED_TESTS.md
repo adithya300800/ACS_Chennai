@@ -21,6 +21,7 @@ file. Re-enabling integration tests is now a contract, not a TODO.
 | File | What was un-skipped | Reason | Reference |
 |------|--------------------|--------|-----------|
 | `__tests__/dateOnly.test.js` | `dateOnlyToUtc` describe block (1 test) | Pure helper, no Prisma or external deps — verified the implementation matches the assertion before un-skipping. The remaining 30 tests in this file stay `.skip` and are tracked below. | LPR-004 |
+| `__tests__/dateOnly.test.js` | 5 of the 6 remaining describes — 26 tests (`parseDateOnlyToUtc`, `getTodayBusinessDate`, `getMonthRangeUtc` ×2, `formatDateOnly`) | Pure helper, no Prisma and no external deps, so nothing was blocked — the file had simply been skipped wholesale to get CI green for a deploy and never re-enabled. All 26 pass unchanged against the current implementation. | integration-suite 2026-12-10 |
 | `__tests__/cursor.test.js` | Already enabled (26 tests passing) | DR-008 wire-format regression; was never skipped. Acts as the baseline for "what a clean suite looks like". | DR-008 |
 | `__tests__/admin-training-overdue.test.js` | All 20 tests across 3 describes (was: header skipped; was 15 after S3-5) | S3-6: added 5 more tests pinning the silent-miss retry contract (`overdueNotifiedAt` recorded only on `sent > 0`; retry pass picks up null/stale rows; retry meta includes `retry: true`; response exposes `unnotifiedEstimate`). The 15 from S3-5 were the bounded-batch sweep (take / orderBy / per-run cap / time budget / partial-batch short-circuit). | REPORT-S3-6 |
 | `__tests__/upload-intent-binding.test.js` | All 12 tests across 3 describes (new file) | S3-7: closes the durable-binding half of the S3-7 finding. Pinned: confirmed intent → `boundType='dpr'\|'inspection'`, `boundAt` stamped; no intent → 400 `UPLOAD_NOT_CONFIRMED` with `photoIndexes`; PENDING/EXPIRED rejected; IDOR (other employee's intent) rejected on both DPR and Inspection POSTs; no-photo path is a true no-op; pre-migration prisma (no `uploadIntent`) degrades gracefully. | REPORT-S3-7 |
@@ -29,6 +30,11 @@ file. Re-enabling integration tests is now a contract, not a TODO.
 | `__tests__/admin-attendance-digest-idempotency.test.js` | All 8 tests across 6 describes (new file) | S3-11: closes the manual-re-fire double-email gap on `POST /api/internal/attendance/digest/run`. Pinned: first fire → 3 EmailLog SENT + 3 AdminDigestRun SENT with emailLogId linked; second fire on the same date → idempotentSkips=3, no new EmailLog rows, no sendEmail calls; different `?date=` → 3 sends (per-date key); emailEnabled=false admin → AdminDigestRun status=SKIPPED_OPT_OUT (still audited); typeMutes.ADMIN_ATTENDANCE_DAILY → status=SKIPPED_TYPE_MUTED; P2002 from claim returns 200 (NOT 500); FAILED path stamps AdminDigestRun.status=FAILED with errorMessage populated. Also added the adminDigestRun mock surface to the legacy admin-attendance-digest.test.js makePrisma factory so the pre-existing suite still passes against the new contract. | REPORT-S3-11 |
 
 ## Skipped file inventory (unit suite, not protected by the CI guard)
+
+> **2026-12-10:** `dateOnly.test.js` was re-enabled except for `isSameUtcCalendarDay` (4 tests).
+> That one is an unresolved contradiction, not a chore: the function's name and implementation
+> compare UTC while its doc comment and the test assert IST, and the function is unused in `src/`.
+> Decide the contract, then fix the test and the doc together.
 
 Every entry below lists the file, the SOL finding that flagged it, and a
 one-line reason the suite is still skipped. Re-enable each one in a
