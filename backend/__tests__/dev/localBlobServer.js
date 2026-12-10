@@ -39,7 +39,26 @@ function handler(req, res) {
     res.writeHead(404, CORS);
     return res.end('not found');
   }
-  const target = path.join(BLOB_DIR, decodeURIComponent(match[1]));
+
+  // Containment check. This handler supports PUT and DELETE, and start()
+  // binds 0.0.0.0 so a phone on the LAN can reach it — so an unvalidated
+  // path segment here is arbitrary file write and delete on the machine
+  // running the dev stack. `/blob/..%2f..%2f.env` and `/blob//etc/passwd`
+  // both used to resolve outside BLOB_DIR; resolve-then-verify keeps every
+  // request inside it.
+  const root = path.resolve(BLOB_DIR);
+  let target;
+  try {
+    target = path.resolve(root, decodeURIComponent(match[1]));
+  } catch {
+    // decodeURIComponent throws URIError on malformed escapes such as '%'.
+    res.writeHead(400, CORS);
+    return res.end('bad path');
+  }
+  if (target !== root && !target.startsWith(root + path.sep)) {
+    res.writeHead(403, CORS);
+    return res.end('forbidden');
+  }
 
   if (req.method === 'PUT') {
     fs.mkdirSync(path.dirname(target), { recursive: true });

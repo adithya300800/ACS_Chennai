@@ -1,18 +1,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// TODO(round-20 follow-up): THIS FILE IS CURRENTLY SKIPPED.
+// STATUS: re-enabled, with one deliberate exception. (Updated 2026-12-10.)
 //
-// These tests were broken by latent round-20 mock-prisma gaps and Node 22
-// header strictness that earlier CI runs (bdd2a770, d9a0b5a8) never exercised
-// — f9e0c9f was the first CI to discover all round-20 test files at once.
+// Five of the six describes below RUN. The round-20 mock-prisma gaps that
+// originally forced this whole file to be skipped — prisma.$transaction,
+// the missing findUnique/create mocks, the cursor shape, the ASC/DESC
+// ordering — have since been fixed, and the file was un-skipped.
 //
-// Every describe() below has been wrapped in describe() to get CI green
-// for the production deploy. Re-enable by renaming back to describe() once
-// the mocks provide:
-//   - prisma.$transaction (DR-025 added it to attendance.js)
-//   - prisma.<model>.findUnique / create where the route uses them
-//   - the correct cursor shape (where.OR not { anchor })
-//   - ASC vs DESC ordering that matches the route
-// See docs/ROUND20_TEST_GAPS.md for the per-file root-cause list.
+// ONE describe is still skipped: `isSameUtcCalendarDay`. That is not a
+// mechanical un-skip. The helper's implementation and its own doc comment
+// disagree about whether it means UTC or IST, and the skipped test asserts
+// the IST answer — so enabling it would mean silently picking a side and
+// hiding the contradiction. The reasoning is recorded inline, directly
+// above that describe block; read it there before touching it.
+//
+// (This header used to claim the whole file was skipped and pointed at
+// docs/ROUND20_TEST_GAPS.md, which does not exist.)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**

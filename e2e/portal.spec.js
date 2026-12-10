@@ -41,9 +41,11 @@ test.describe('portal journeys', () => {
       [/my daily reports/i, /daily reports|submit daily progress/i],
     ]) {
       await page.getByRole('link', { name: link }).first().click();
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      // Assert the heading we actually landed on, not merely that some h1
+      // exists — the pattern was carried in this table all along but was
+      // never used, so a wrong destination passed as long as it rendered.
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
       expect(page.url()).toContain('#/portal/');
-      void heading;
     }
   });
 

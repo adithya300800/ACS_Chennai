@@ -83,7 +83,15 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # 22, not 20: this workflow boots the portal BACKEND (prisma
+          # generate, db:seed, devSeed.js, then the Playwright webServer), and
+          # backend/package.json declares engines.node >=22.0.0 while
+          # backend-deploy.yml runs it on 22. Testing the backend on 20 here
+          # would validate a version it does not support.
+          #
+          # frontend-ci.yml deliberately stays on 20 — it is frontend-only and
+          # matches the Node the Pages build in deploy.yml uses.
+          node-version: '22'
           cache: 'npm'
 
       - name: Install frontend dependencies

@@ -38,13 +38,12 @@ module.exports = async function globalSetup() {
 
       // The shape AuthContext restores from. Keep this in step with
       // src/contexts/AuthContext.jsx if the storage key or payload changes.
-      await ctx.storageState({
-        path: path.join(AUTH_DIR, `${role}.json`),
-      });
-
-      // storageState() with no argument returns the live state; write our own
-      // so the localStorage entry is explicit rather than relying on the app
-      // having already stored it.
+      //
+      // storageState() with no argument returns the live state; we write it
+      // ourselves so the localStorage entry is explicit rather than relying on
+      // the app having already stored it. (A second `storageState({ path })`
+      // call used to sit here — the writeFileSync below immediately overwrote
+      // the file it produced, so it only cost a round trip.)
       const state = await ctx.storageState();
       state.origins = [{
         origin: PORTAL,

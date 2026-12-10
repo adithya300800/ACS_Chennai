@@ -108,7 +108,11 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # 22, not 20: backend/package.json declares engines.node >=22.0.0
+          # and backend-deploy.yml runs the service on 22. A gate on 20 would
+          # be validating a version the backend says it does not support, and
+          # could pass here while failing on deploy.
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
 
