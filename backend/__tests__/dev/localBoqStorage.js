@@ -71,17 +71,22 @@ async function createUploadUrl({ projectId, employeeId, uploadId, extension }) {
 
 async function verifyUpload(blobPath) {
   const p = filePath(blobPath);
-  const stat = fs.statSync(p);
-  const fd = fs.openSync(p, 'r');
   const buf = Buffer.alloc(32);
   let n = 0;
+  let size = 0;
+  // Open once and fstat the DESCRIPTOR rather than statSync-then-openSync.
+  // The two-call form is a check-then-use race (CodeQL js/file-system-race):
+  // the file can change between the stat and the open. fstat on the open fd
+  // describes the file we actually read.
+  const fd = fs.openSync(p, 'r');
   try {
+    size = fs.fstatSync(fd).size;
     n = fs.readSync(fd, buf, 0, 32, 0);
   } finally {
     fs.closeSync(fd);
   }
   return {
-    contentLength: stat.size,
+    contentLength: size,
     contentType: 'application/octet-stream',
     prefix: buf.subarray(0, n),
   };

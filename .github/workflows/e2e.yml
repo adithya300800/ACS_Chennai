@@ -96,7 +96,15 @@ jobs:
         working-directory: backend
         run: npx prisma db push --skip-generate
 
-      - name: Seed the dev fixture (the account the journeys sign in as)
+      # Two seeds, in order. prisma/seed.js creates the admin account the
+      # journeys sign in as (devSeed.js assumes it already exists and throws
+      # "No admin@acschennai.com — run `npm run db:seed` first" without it);
+      # devSeed.js then adds the project + assignment the journeys use.
+      - name: Seed the admin account
+        working-directory: backend
+        run: npm run db:seed
+
+      - name: Seed the dev fixture (project + assignment)
         working-directory: backend
         run: node __tests__/dev/devSeed.js
 

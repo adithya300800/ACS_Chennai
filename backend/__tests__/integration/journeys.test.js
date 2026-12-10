@@ -240,8 +240,9 @@ describeIfDb('business journeys — real app, real database', () => {
     // removed from the roster kept seeing the project because they had filed
     // DPRs against it. History alone must not keep a project visible.
     it('is visible while assigned, and gone after the assignment is removed', async () => {
-      const admin = await login('journey-admin@journey.test');
-
+      // No admin login here: the assignment is created through Prisma, and the
+      // assertions are all made as the employee. (CodeQL flagged the unused
+      // binding, and the login limiter thanks us.)
       await prisma.project.upsert({
         where: { id: PROJECT_ID },
         update: { isActive: true },
