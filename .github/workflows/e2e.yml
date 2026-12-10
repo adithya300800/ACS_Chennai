@@ -40,7 +40,14 @@ concurrency:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    # PINNED, not ubuntu-latest. `ubuntu-latest` moved to 26.04 and Playwright
+    # 1.59.1 refuses it outright:
+    #   "Cannot install dependencies for ubuntu26.04-x64 with Playwright 1.59.1"
+    #   "Playwright does not support chromium on ubuntu26.04-x64"
+    # A browser suite needs a runner its Playwright actually supports, and
+    # pinning removes the whole class of "latest moved under us" failures. Bump
+    # this deliberately, alongside a Playwright upgrade.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     services:
