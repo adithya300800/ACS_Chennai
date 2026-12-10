@@ -22,14 +22,13 @@ name: E2E (browser journeys)
 on:
   pull_request:
     branches: [ add-react-website ]
-    paths:
-      - 'src/**'
-      - 'e2e/**'
-      - 'playwright.config.js'
-      - 'backend/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/e2e.yml'
+    # NO `paths:` FILTER — deliberately, do not re-add one.
+    #
+    # Same reason as backend-ci.yml: this is a REQUIRED status check, and a
+    # required check that never reports blocks the merge silently rather
+    # than failing. See the long comment in backend-ci.yml for the full
+    # account of PR #25 sitting `mergeStateStatus: BLOCKED` with every
+    # check green.
 
 permissions:
   contents: read

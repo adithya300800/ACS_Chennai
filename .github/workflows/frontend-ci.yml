@@ -47,18 +47,18 @@ on:
       - '.github/workflows/frontend-ci.yml'
   pull_request:
     branches: [ add-react-website ]
-    paths:
-      - 'src/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'vite.config.js'
-      - 'babel.config.js'
-      - 'tailwind.config.js'
-      - 'index.html'
-      - 'public/**'
-      # Same reason as the push trigger above.
-      - 'backend/prisma/schema.prisma'
-      - 'scripts/checkEnumDrift.js'
+    # NO `paths:` FILTER on this trigger — deliberately, do not re-add one.
+    #
+    # `test-and-build` is a REQUIRED status check in branch protection, and
+    # GitHub only satisfies a required check when the workflow actually
+    # RUNS. With the filter in place, any PR that touched none of these
+    # paths left the required check unreported forever and the PR could
+    # not be merged — which is exactly what happened to PR #25 (backend +
+    # CI + e2e files only): `mergeStateStatus: BLOCKED`, every check
+    # green, nothing red to explain it.
+    #
+    # The `push` trigger above keeps its filter: nothing depends on it, so
+    # the cost saving there is free. A gate cannot have one.
 
 permissions:
   contents: read

@@ -35,9 +35,24 @@ name: Backend CI (test gate)
 on:
   pull_request:
     branches: [ add-react-website ]
-    paths:
-      - 'backend/**'
-      - '.github/workflows/backend-ci.yml'
+    # NO `paths:` FILTER — deliberately, do not re-add one.
+    #
+    # This workflow is a REQUIRED status check in branch protection, and
+    # GitHub only satisfies a required check when the workflow actually
+    # RUNS. A path-filtered workflow whose filter doesn't match never
+    # reports at all, so the check sits at "Expected — waiting for status
+    # to be reported" forever and the PR cannot be merged, with no red
+    # check anywhere to explain why.
+    #
+    # That is not theoretical. PR #25 (backend + CI + e2e files only, and
+    # nothing under src/**) reported `mergeStateStatus: BLOCKED` with all
+    # twelve of its checks green, because the required `test-and-build`
+    # from frontend-ci.yml never ran on it.
+    #
+    # A required gate must run on every PR. Path filtering is a cost
+    # optimisation that is simply incompatible with being required — keep
+    # it on workflows nothing depends on (see the `push` trigger in
+    # frontend-ci.yml), never on a gate.
 
 permissions:
   contents: read
