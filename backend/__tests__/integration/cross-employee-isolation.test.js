@@ -27,7 +27,7 @@
  * Needs a real Postgres — a mocked Prisma cannot see a scope check, because the
  * scope lives in the WHERE clause the mock ignores.
  *
- *   THROWAWAY_DATABASE_URL=postgresql://acs:acspw@localhost:55432/acs_portal \
+ *   THROW_AWAY_DATABASE_URL=postgresql://acs:acspw@localhost:55432/acs_portal \
  *     npx jest __tests__/integration/cross-employee-isolation.test.js
  *
  * When no URL is configured the suite SKIPS (loudly) rather than failing. The
@@ -54,7 +54,15 @@ const request = require('supertest');
 const { PrismaClient } = require('@prisma/client');
 
 // Explicit opt-in. Set the var to run; leave it unset to skip.
-const TEST_DB_URL = process.env.THROWAWAY_DATABASE_URL || process.env.TEST_DATABASE_URL || '';
+// NOTE the spelling: the repo's convention (and both workflows) is
+// THROW_AWAY_DATABASE_URL, with the underscore between THROW and AWAY. This
+// test originally read THROWAWAY_DATABASE_URL, so it skipped in CI while
+// looking configured locally — and the "assert the isolation suite ran" step
+// caught exactly that, which is why that step exists.
+const TEST_DB_URL = process.env.THROW_AWAY_DATABASE_URL
+  || process.env.THROWAWAY_DATABASE_URL // accept the un-underscored spelling too
+  || process.env.TEST_DATABASE_URL
+  || '';
 const SHOULD_RUN = Boolean(TEST_DB_URL);
 
 // lib/log.js resolves its OWN PrismaClient from DATABASE_URL rather than using
