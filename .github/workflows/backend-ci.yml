@@ -1,0 +1,127 @@
+# Backend CI — the pull-request test gate.
+#
+# WHY THIS EXISTS
+# Until now no workflow ran the backend suite on a pull request. The only
+# backend workflow, backend-deploy.yml, triggers on PUSH to the default branch
+# — so it gated the DEPLOY, not the merge. Backend changes were merged untested
+# and the first test result arrived after they were already on main.
+#
+# That is not theoretical. A date-bombed test sat failing from 2026-12-04 until
+# a deploy ran on 2026-12-09 and failed at "Run tests", blocking the deploy and
+# requiring a second PR just to unblock the first. This job would have reported
+# it on the PR that was already open, a week earlier.
+#
+# WHY A SERVICE CONTAINER AND NOT DOCKER-IN-DOCKER
+# The DB-backed suites need a real Postgres. GitHub's service container gives
+# one with no socket access — which matters because this project's dev machine
+# has hit `permission denied` on the Docker socket, so anything requiring
+# docker-in-docker would be unrunnable for a contributor.
+#
+# postgres:17 matches production Supabase's major version, and mirrors the
+# container backend-deploy.yml already uses.
+#
+# WHAT RUNS
+#   npm test  — the whole backend suite, including the DB-backed suites that
+#               are otherwise permanently skipped (THROW_AWAY_DATABASE_URL is
+#               set below, which is what un-skips them).
+#
+# MAKING IT A GATE
+# The workflow existing is not enough — it has to be a REQUIRED status check in
+# branch protection, alongside the frontend `test-and-build`, or a red run can
+# still be merged.
+
+name: Backend CI (test gate)
+
+on:
+  pull_request:
+    branches: [ add-react-website ]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+
+permissions:
+  contents: read
+
+# One run per PR branch; a new push cancels the previous run.
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: acs
+          POSTGRES_PASSWORD: acspw
+          POSTGRES_DB: acs_portal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U acs -d acs_portal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://acs:acspw@localhost:5432/acs_portal
+      # Setting this is what stops the DB-backed suites skipping themselves.
+      THROW_AWAY_DATABASE_URL: postgresql://acs:acspw@localhost:5432/acs_portal
+      # Required at module load by src/middleware/auth.js and src/lib/pii.js —
+      # they fail fast rather than defaulting to something insecure. Test-only
+      # values, never reused anywhere else.
+      ALLOWED_ORIGINS: http://localhost:3000
+      FRONTEND_URL: http://localhost:3000
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        # --ignore-scripts: install must stay database-free. The migration
+        # recovery hook that used to run on install is an explicit operator
+        # step now (see the _comment_no_postinstall note in package.json).
+        run: npm ci --ignore-scripts
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Sync schema onto the throwaway DB
+        # `db push` (not `migrate deploy`): the service container is a
+        # throwaway, and this mirrors what backend-deploy.yml does before its
+        # own test run, so a PR and a deploy test the same schema.
+        run: npx prisma db push --skip-generate
+
+      - name: Run backend tests
+        # `pretest` (scripts/no-skipped-tests.js) runs automatically and fails
+        # on a forbidden .skip(/.only( marker or an uninventoried skip.
+        run: npm test
+
+      - name: Assert the isolation suite actually RAN
+        # A skipped security suite is worse than no suite, because the run
+        # looks green. The cross-employee matrix skips itself when no database
+        # URL is configured — this step fails if that ever happens in CI.
+        run: |
+          set -euo pipefail
+          OUT=$(npx jest __tests__/integration/cross-employee-isolation.test.js --ci --json 2>/dev/null || true)
+          PASSED=$(echo "$OUT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).numPassedTests||0)}catch{console.log(0)}})")
+          echo "[isolation] passed tests: $PASSED"
+          if [ "$PASSED" -lt 12 ]; then
+            echo "::error::the cross-employee isolation matrix did not run (expected 12 passing tests, got $PASSED). A skipped security suite must not look green."
+            exit 1
+          fi

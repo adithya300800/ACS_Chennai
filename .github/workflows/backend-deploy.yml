@@ -572,10 +572,24 @@ jobs:
           HEALTH=$(curl -sS -o /dev/null -w "%{http_code}" -m 30 https://acs-chennai.onrender.com/health 2>/dev/null || echo "000")
           DPR_SAS=$(curl -sS -o /dev/null -w "%{http_code}" -m 30 -X POST https://acs-chennai.onrender.com/api/dpr/sas-url 2>/dev/null || echo "000")
           DPR_NOTIF=$(curl -sS -o /dev/null -w "%{http_code}" -m 30 "https://acs-chennai.onrender.com/api/dpr/notifications" 2>/dev/null || echo "000")
+          # /ready was NEVER probed here, which is why a permanently-degraded
+          # readiness endpoint went unnoticed for a month. Reported on every
+          # deploy now, with the failing check named.
+          READY=$(curl -sS -o /dev/null -w "%{http_code}" -m 30 https://acs-chennai.onrender.com/ready 2>/dev/null || echo "000")
+          READY_BODY=$(curl -sS -m 30 https://acs-chennai.onrender.com/ready 2>/dev/null || echo "")
           echo "Health=$HEALTH DPR_SAS=$DPR_SAS DPR_NOTIF=$DPR_NOTIF"
+          echo "Ready=$READY $READY_BODY"
           # /health must return 200; dpr routes must return 401 (auth required), NOT 404 (route missing)
           if [ "$HEALTH" != "200" ] || [ "$DPR_SAS" != "401" ] || [ "$DPR_NOTIF" != "401" ]; then
             echo "::error::Smoke test failed - expected health=200 dpr=401 (route mounted); got health=$HEALTH dpr_sas=$DPR_SAS dpr_notif=$DPR_NOTIF"
             exit 1
           fi
+          # WARN, not fail, on a degraded /ready. It reports 503 today because
+          # the training-materials R2 bucket does not exist (nothing uses it yet).
+          # Making this a hard failure is a one-line change once that is decided —
+          # but it would block every deploy until then.
+          if [ "$READY" != "200" ]; then
+            echo "::warning::/ready is degraded ($READY) — $READY_BODY"
+          fi
+
           exit 0
