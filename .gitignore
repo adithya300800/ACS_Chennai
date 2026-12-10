@@ -48,3 +48,11 @@ happy-path.js
 # from process.env and keep the script out of git.
 test-*.js
 test-*.mjs
+
+# Playwright — browser journey artifacts and the signed-in state files.
+# The state files hold real access tokens; they must never be committed.
+/e2e/.auth/
+/test-results/
+/playwright-report/
+/blob-report/
+

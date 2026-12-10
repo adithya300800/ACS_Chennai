@@ -1,0 +1,109 @@
+# Browser journeys — the layer that sees what unit tests cannot.
+#
+# WHY A SEPARATE WORKFLOW
+# The browser suite needs BOTH halves of the app (the Vite frontend and the
+# portal backend) plus a database, so it does not belong in frontend-ci.yml
+# (frontend paths only) or backend-ci.yml (backend paths only). It triggers on
+# either side changing, because a journey can break from either.
+#
+# WHAT IT PROTECTS that nothing else does:
+#   - the portal renders for a signed-in user (a render crash leaves the
+#     ErrorBoundary fallback, which no unit test sees)
+#   - no horizontal overflow at 390px — the #22 bug, measured at 42px
+#   - the BOQ generator's file picker matches the SERVICE's capability list
+#   - no critical/serious axe violations on the busiest page
+#
+# FLAKE POLICY: see docs/runbooks/TEST_FLAKE_POLICY.md. retries: 1 on CI, 0
+# locally; traces on first retry only; Chromium only; a test that needs a retry
+# is reported as flaky rather than hidden.
+
+name: E2E (browser journeys)
+
+on:
+  pull_request:
+    branches: [ add-react-website ]
+    paths:
+      - 'src/**'
+      - 'e2e/**'
+      - 'playwright.config.js'
+      - 'backend/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/e2e.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: acs
+          POSTGRES_PASSWORD: acspw
+          POSTGRES_DB: acs_portal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U acs -d acs_portal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://acs:acspw@localhost:5432/acs_portal
+      DIRECT_DATABASE_URL: postgresql://acs:acspw@localhost:5432/acs_portal
+      THROW_AWAY_DATABASE_URL: postgresql://acs:acspw@localhost:5432/acs_portal
+      # The browser calls the API directly, so the dev server needs to point at
+      # the harness rather than whatever the local .env holds.
+      VITE_API_URL: http://127.0.0.1:8080
+      # The dev harness refuses a non-HTTPS BOQ_BASE_URL unless NODE_ENV=test.
+      NODE_ENV: test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend --ignore-scripts
+
+      - name: Generate Prisma client
+        run: npx prisma generate --schema backend/prisma/schema.prisma
+
+      - name: Sync schema onto the throwaway DB
+        run: npx prisma db push --schema backend/prisma/schema.prisma --skip-generate
+
+      - name: Seed the dev fixture (the account the journeys sign in as)
+        run: node backend/__tests__/dev/devSeed.js
+
+      - name: Install Chromium
+        # Chromium only, and with system deps — the documented CI setup.
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser journeys
+        run: npx playwright test
+
+      - name: Upload the report when a journey fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
