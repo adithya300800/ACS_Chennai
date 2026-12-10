@@ -10,9 +10,22 @@
  *
  * THE CONTRACT (verified against the handlers, not assumed)
  *   owner            -> 200
- *   other employee   -> 404, NOT 403 — the service deliberately hides a
- *                       record's existence rather than confirming it
- *   admin            -> 200
+ *   other employee   -> denied, never 200. WHICH denial is not consistent
+ *                       across the service, so it is pinned per row: 404 on
+ *                       billing certifications (hides existence), 403 on DPR
+ *                       and inspection (confirms it). See the MATRIX comment
+ *                       for why the split is recorded rather than asserted.
+ *   admin            -> 200 on READS. Writes are owner-only: the update and
+ *                       cancel handlers test `!== req.employeeId` with no
+ *                       isAdmin bypass, so an admin is refused too — their
+ *                       own message is "Only owner can update".
+ *   unauthenticated  -> 401
+ *
+ * READS AND WRITES
+ * Every row carries a read; rows whose resource also has an employee-scoped
+ * write carry that too. This matters because the write paths run a SEPARATE
+ * ownership check from the read path — a route can be scoped correctly on GET
+ * and wide open on PUT, and before this only the read side was pinned.
  *
  * Deliberately NOT in this matrix: drawings and variations. Their detail routes
  * carry no ownership scope BY DESIGN — drawings.js says "requireAuth on every
@@ -163,7 +176,40 @@ describeIfDb('cross-employee isolation — the service-wide security boundary', 
       },
     });
 
-    ids = { dpr: dpr.id, inspection: inspection.id, cert: cert.id };
+    // leave.js:350 and training.js:522 carry the identical
+    // `row.employeeId !== req.employeeId && !req.isAdmin` 403 that this matrix
+    // exists to pin, but neither route was in it — so the two checks were
+    // unpinned. PENDING because /cancel (the row's write) refuses a terminal
+    // request with 409, which would mask the ownership 403 we are testing.
+    const leave = await prisma.leaveRequest.create({
+      data: {
+        employeeId: OWNER_ID,
+        startDate: new Date('2026-12-08'),
+        endDate: new Date('2026-12-09'),
+        reason: 'Isolation fixture',
+        status: 'PENDING',
+      },
+    });
+    const course = await prisma.trainingCourse.create({
+      data: {
+        title: 'Isolation Course',
+        externalUrl: 'https://example.test/isolation',
+        provider: 'OTHER',
+        createdById: ADMIN_ID,
+      },
+    });
+    const enrollment = await prisma.trainingEnrollment.create({
+      data: { courseId: course.id, employeeId: OWNER_ID, assignedById: ADMIN_ID },
+    });
+
+    ids = {
+      dpr: dpr.id,
+      inspection: inspection.id,
+      cert: cert.id,
+      leave: leave.id,
+      enrollment: enrollment.id,
+      course: course.id,
+    };
     // eslint-disable-next-line no-console
     console.log('[isolation] seeded:', JSON.stringify(ids), 'project:', PROJECT_ID);
   }, 60000);
@@ -175,6 +221,13 @@ describeIfDb('cross-employee isolation — the service-wide security boundary', 
       await prisma.dPR.deleteMany({ where: { submittedById: OWNER_ID } });
       await prisma.inspectionRecord.deleteMany({ where: { submittedById: OWNER_ID } });
       await prisma.billingCertification.deleteMany({ where: { recordedById: OWNER_ID } });
+      await prisma.leaveRequest.deleteMany({ where: { employeeId: OWNER_ID } });
+      // Enrollment before course: the FK is onDelete: Cascade, but deleting
+      // explicitly keeps this list readable next to the others.
+      await prisma.trainingEnrollment.deleteMany({ where: { employeeId: OWNER_ID } });
+      // By id, not by createdById: deleting every course the admin created
+      // would take out rows this test never made.
+      await prisma.trainingCourse.deleteMany({ where: { id: ids.course } });
       await prisma.projectAssignment.deleteMany({ where: { projectId: PROJECT_ID } });
       await prisma.project.deleteMany({ where: { id: PROJECT_ID } });
       await prisma.employee.deleteMany({ where: { id: { in: [OWNER_ID, OTHER_ID, ADMIN_ID] } } });
@@ -199,9 +252,64 @@ describeIfDb('cross-employee isolation — the service-wide security boundary', 
   // the outliers. This is recorded here rather than asserted as correct;
   // see the PR description.
   const MATRIX = [
-    { name: 'DPR detail', path: (id) => `/api/dpr/${id}`, idKey: 'dpr', otherStatus: 403 },
-    { name: 'Inspection detail', path: (id) => `/api/inspection/${id}`, idKey: 'inspection', otherStatus: 403 },
-    { name: 'Billing certification detail', path: (id) => `/api/billing-certifications/${id}`, idKey: 'cert', otherStatus: 404 },
+    {
+      name: 'DPR detail',
+      path: (id) => `/api/dpr/${id}`,
+      idKey: 'dpr',
+      otherStatus: 403,
+      // `write` is the row's employee-scoped mutation. It is a SEPARATE
+      // ownership check from the read (dpr.js:1569 vs dpr.js:1330), so it
+      // needs its own assertion — a route can be scoped on GET and open on
+      // PUT.
+      //
+      // `version` is required HERE and not on the other three: dpr.js:1471
+      // rejects a non-integer version with 400 BEFORE the ownership check at
+      // :1569, so a body without it never reaches the 403. That ordering is
+      // harmless (a caller with a bad body learns nothing about the record)
+      // but it is the reason this body is not minimal. `projectName` is on
+      // ALLOWED_UPDATE_FIELDS and within its 200-char cap.
+      write: {
+        method: 'put',
+        path: (id) => `/api/dpr/${id}`,
+        body: { version: 1, projectName: 'Isolation Project' },
+      },
+    },
+    {
+      name: 'Inspection detail',
+      path: (id) => `/api/inspection/${id}`,
+      idKey: 'inspection',
+      otherStatus: 403,
+      write: { method: 'put', path: (id) => `/api/inspection/${id}`, body: { projectName: 'Isolation Project' } },
+    },
+    {
+      name: 'Billing certification detail',
+      path: (id) => `/api/billing-certifications/${id}`,
+      idKey: 'cert',
+      otherStatus: 404,
+      // No `write`: every billing-cert mutation is requireFreshAdmin
+      // (billingCertifications.js:1222 PATCH, :2072 DELETE), so there is no
+      // employee-scoped write here to isolate. The admin gate is a different
+      // boundary, tested elsewhere.
+    },
+    {
+      name: 'Leave request detail',
+      path: (id) => `/api/leave/${id}`,
+      idKey: 'leave',
+      otherStatus: 403,
+      // POST, not PUT — the only employee-scoped mutation leave.js has.
+      write: { method: 'post', path: (id) => `/api/leave/${id}/cancel` },
+    },
+    {
+      name: 'Training enrollment detail',
+      path: (id) => `/api/training/enrollments/${id}`,
+      idKey: 'enrollment',
+      otherStatus: 403,
+      write: {
+        method: 'put',
+        path: (id) => `/api/training/enrollments/${id}/progress`,
+        body: { watchedSec: 10 },
+      },
+    },
   ];
 
   describe.each(MATRIX)('$name', (row) => {
@@ -234,5 +342,49 @@ describeIfDb('cross-employee isolation — the service-wide security boundary', 
       const res = await request(app).get(row.path(ids[row.idKey]));
       expect(res.status).toBe(401);
     });
+
+    if (row.write) {
+      it('a DIFFERENT employee cannot WRITE it', async () => {
+        const res = await request(app)
+          [row.write.method](row.write.path(ids[row.idKey]))
+          .set('Authorization', bearer(OTHER_ID, false))
+          .send(row.write.body || {});
+        expect(res.status).toBe(403);
+      });
+
+      it('an ADMIN cannot WRITE it either — these writes are owner-only', async () => {
+        // Every one of these handlers tests `!== req.employeeId` with NO
+        // isAdmin bypass, and says so in its own message ("Only owner can
+        // update"). An admin silently rewriting an employee's report is an
+        // audit-integrity hole, so pin the property rather than leave it as
+        // a side effect of how the condition happens to be written.
+        const res = await request(app)
+          [row.write.method](row.write.path(ids[row.idKey]))
+          .set('Authorization', bearer(ADMIN_ID, true))
+          .send(row.write.body || {});
+        expect(res.status).toBe(403);
+      });
+
+      it('a denied WRITE leaves the record untouched', async () => {
+        const before = await request(app)
+          .get(row.path(ids[row.idKey]))
+          .set('Authorization', bearer(OWNER_ID, false));
+        expect(before.status).toBe(200);
+
+        const denied = await request(app)
+          [row.write.method](row.write.path(ids[row.idKey]))
+          .set('Authorization', bearer(OTHER_ID, false))
+          .send(row.write.body || {});
+        expect(denied.status).toBe(403);
+
+        const after = await request(app)
+          .get(row.path(ids[row.idKey]))
+          .set('Authorization', bearer(OWNER_ID, false));
+        // "Still 200" is not enough — a write that applied and THEN returned
+        // 403 would still read 200. The body itself has to be unchanged.
+        expect(after.status).toBe(200);
+        expect(after.body).toEqual(before.body);
+      });
+    }
   });
 });

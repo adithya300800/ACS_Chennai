@@ -145,7 +145,12 @@ jobs:
           OUT=$(npx jest __tests__/integration/cross-employee-isolation.test.js --ci --json 2>/dev/null || true)
           PASSED=$(echo "$OUT" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).numPassedTests||0)}catch{console.log(0)}})")
           echo "[isolation] passed tests: $PASSED"
-          if [ "$PASSED" -lt 12 ]; then
-            echo "::error::the cross-employee isolation matrix did not run (expected 12 passing tests, got $PASSED). A skipped security suite must not look green."
+          # 32 = 5 rows x 4 read assertions + 4 writable rows x 3 write
+          # assertions. A floor, not an equality: the point is that the suite
+          # ran in full. Dropping a row (or losing a whole `describe.each`
+          # branch to a rename) takes this below the floor and fails the step,
+          # so removing coverage is a deliberate act that updates this number.
+          if [ "$PASSED" -lt 32 ]; then
+            echo "::error::the cross-employee isolation matrix did not run in full (expected at least 32 passing tests, got $PASSED). A skipped or silently-thinned security suite must not look green."
             exit 1
           fi
