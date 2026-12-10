@@ -119,6 +119,26 @@ jobs:
         # Chromium only, and with system deps — the documented CI setup.
         run: npx playwright install --with-deps chromium
 
+      - name: Generate the harness's test secrets
+        # The portal backend FAILS FAST at module load without these
+        # (src/middleware/auth.js and src/lib/pii.js both throw rather than
+        # defaulting to something insecure), and the browser suite boots the
+        # real dev server rather than a jest environment — so jest.setup.js's
+        # defaults do not apply here.
+        #
+        # Generated per run rather than written literally. A literal in a
+        # workflow file is exactly what gitleaks' generic-api-key rule flags —
+        # it did, on the backend gate, and that finding had to be allowlisted.
+        # There is nothing to allowlist if the value never appears in the file.
+        run: |
+          {
+            echo "JWT_SECRET=$(openssl rand -base64 48)"
+            echo "JWT_REFRESH_SECRET=$(openssl rand -base64 48)"
+            echo "PII_LOG_SALT=$(openssl rand -base64 24)"
+            echo "ALLOWED_ORIGINS=http://127.0.0.1:5173"
+            echo "FRONTEND_URL=http://127.0.0.1:5173"
+          } >> "$GITHUB_ENV"
+
       - name: Run browser journeys
         run: npx playwright test
 
