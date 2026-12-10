@@ -84,14 +84,21 @@ jobs:
       - name: Install backend dependencies
         run: npm ci --prefix backend --ignore-scripts
 
+      # These run FROM backend/ on purpose. `npx prisma` at the repo root has
+      # no local prisma to resolve, so it fetches the latest — which is Prisma 7
+      # and rejects this schema outright ("the datasource property `url` is no
+      # longer supported in schema files"). backend/package.json pins 5.x.
       - name: Generate Prisma client
-        run: npx prisma generate --schema backend/prisma/schema.prisma
+        working-directory: backend
+        run: npx prisma generate
 
       - name: Sync schema onto the throwaway DB
-        run: npx prisma db push --schema backend/prisma/schema.prisma --skip-generate
+        working-directory: backend
+        run: npx prisma db push --skip-generate
 
       - name: Seed the dev fixture (the account the journeys sign in as)
-        run: node backend/__tests__/dev/devSeed.js
+        working-directory: backend
+        run: node __tests__/dev/devSeed.js
 
       - name: Install Chromium
         # Chromium only, and with system deps — the documented CI setup.

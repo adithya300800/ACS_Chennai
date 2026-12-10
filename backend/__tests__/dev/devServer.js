@@ -24,7 +24,7 @@ process.env.NODE_ENV = 'test';
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 process.env.NODE_ENV = 'test';
 
-process.env.DEV_BLOB_DIR = process.env.DEV_BLOB_DIR || require('path').join(require('os').tmpdir(), 'acs-dev-blobs');
+process.env.DEV_BLOB_DIR = process.env.DEV_BLOB_DIR || require('path').join(__dirname, '..', '..', '..', '.dev-blobs');
 process.env.DEV_BLOB_URL = process.env.DEV_BLOB_URL || 'http://127.0.0.1:9100';
 
 // 1) Install the local storage shim BEFORE src/index.js requires the BOQ route,

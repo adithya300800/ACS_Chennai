@@ -18,7 +18,7 @@ const { randomBytes } = require('crypto');
 const UPLOAD_TTL_SECONDS = 900;
 const READ_TTL_SECONDS = 600;
 const DEFAULT_BUCKET = 'boq-generator';
-const BLOB_DIR = process.env.DEV_BLOB_DIR || require('path').join(require('os').tmpdir(), 'acs-dev-blobs');
+const BLOB_DIR = process.env.DEV_BLOB_DIR || require('path').join(__dirname, '..', '..', '..', '.dev-blobs');
 // Browser-facing base (the LAN IP, so a phone/laptop can PUT uploads to us).
 const BLOB_BASE = (process.env.DEV_BLOB_URL || 'http://127.0.0.1:9100').replace(/\/$/, '');
 // Service-facing base. The BOQ service only permits plain http for LOCALHOST

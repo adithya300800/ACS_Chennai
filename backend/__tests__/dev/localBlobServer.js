@@ -18,7 +18,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const BLOB_DIR = process.env.DEV_BLOB_DIR || require('path').join(require('os').tmpdir(), 'acs-dev-blobs');
+const BLOB_DIR = process.env.DEV_BLOB_DIR || require('path').join(__dirname, '..', '..', '..', '.dev-blobs');
 const PORT = Number(process.env.DEV_BLOB_PORT || 9100);
 
 const CORS = {

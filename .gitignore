@@ -56,3 +56,6 @@ test-*.mjs
 /playwright-report/
 /blob-report/
 
+# Local-filesystem shim storage for the dev/e2e harness.
+/.dev-blobs/
+
