@@ -48,7 +48,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # Named `backend-tests`, not `test`: this name is what branch protection
+  # requires, and a bare `test` would collide with any future workflow that
+  # happens to use the same job key.
+  backend-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

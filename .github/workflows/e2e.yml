@@ -39,7 +39,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  e2e:
+  # Named `e2e-tests` for the same reason as backend-tests above: this string is
+  # what branch protection requires, so it should be specific.
+  e2e-tests:
     # PINNED, not ubuntu-latest. `ubuntu-latest` moved to 26.04 and Playwright
     # 1.59.1 refuses it outright:
     #   "Cannot install dependencies for ubuntu26.04-x64 with Playwright 1.59.1"
