@@ -35,15 +35,3 @@
 # flagged — separate coverage gap, tracked separately.
 test-direct.js:generic-api-key:2
 test-key-check.js:generic-api-key:3
-
-# [integration-test-suite 2026-12-10] A test-only JWT secret constant was written
-# inline in backend-ci.yml while adding the backend PR gate. It is NOT a
-# credential: backend/__tests__/jest.setup.js has defaulted JWT_SECRET to this
-# exact string since the suite was written, so it is already public in the repo,
-# and the tests fail fast if it is ever unset.
-#
-# The value was removed from the workflow in be7ee35, but gitleaks scans FULL
-# history, so the commit that introduced it (ac8ac35) still surfaces. The
-# alternative was rewriting the branch history, which would have thrown away the
-# per-phase review context for a false positive.
-.github/workflows/backend-ci.yml:generic-api-key:81
