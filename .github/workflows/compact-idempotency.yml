@@ -50,7 +50,12 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # 22, not 20: this job installs the backend's dependencies and runs
+          # a backend script that requires @prisma/client, so it executes
+          # backend code. backend/package.json declares engines.node >=22.0.0
+          # and backend-deploy.yml runs the service on 22 — a cron sweeping
+          # production data should run the same runtime the service does.
+          node-version: '22'
 
       - name: Install backend deps (for the @prisma/client module the script requires)
         working-directory: backend
