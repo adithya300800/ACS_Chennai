@@ -131,7 +131,12 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"   # match frontend-ci.yml (backend engines says >=22 but CI is 20)
+          # 22, not 20: this job audits BACKEND dependencies, and
+          # backend/package.json declares engines.node >=22.0.0 while
+          # backend-deploy.yml runs the service on 22. backend-ci.yml and
+          # e2e.yml were aligned to 22 for the same reason; the drift this
+          # comment used to acknowledge is closed.
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: backend/package-lock.json
 

@@ -56,7 +56,8 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "e2e.test.js",
-      "<rootDir>/backend/__tests__/jest.setup.js"
+      "<rootDir>/backend/__tests__/jest.setup.js",
+      "/e2e/"
     ]
   }
 }

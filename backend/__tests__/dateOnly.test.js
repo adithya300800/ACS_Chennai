@@ -1,18 +1,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// TODO(round-20 follow-up): THIS FILE IS CURRENTLY SKIPPED.
+// STATUS: re-enabled, with one deliberate exception. (Updated 2026-12-10.)
 //
-// These tests were broken by latent round-20 mock-prisma gaps and Node 22
-// header strictness that earlier CI runs (bdd2a770, d9a0b5a8) never exercised
-// — f9e0c9f was the first CI to discover all round-20 test files at once.
+// Five of the six describes below RUN. The round-20 mock-prisma gaps that
+// originally forced this whole file to be skipped — prisma.$transaction,
+// the missing findUnique/create mocks, the cursor shape, the ASC/DESC
+// ordering — have since been fixed, and the file was un-skipped.
 //
-// Every describe() below has been wrapped in describe.skip() to get CI green
-// for the production deploy. Re-enable by renaming back to describe() once
-// the mocks provide:
-//   - prisma.$transaction (DR-025 added it to attendance.js)
-//   - prisma.<model>.findUnique / create where the route uses them
-//   - the correct cursor shape (where.OR not { anchor })
-//   - ASC vs DESC ordering that matches the route
-// See docs/ROUND20_TEST_GAPS.md for the per-file root-cause list.
+// ONE describe is still skipped: `isSameUtcCalendarDay`. That is not a
+// mechanical un-skip. The helper's implementation and its own doc comment
+// disagree about whether it means UTC or IST, and the skipped test asserts
+// the IST answer — so enabling it would mean silently picking a side and
+// hiding the contradiction. The reasoning is recorded inline, directly
+// above that describe block; read it there before touching it.
+//
+// (This header used to claim the whole file was skipped and pointed at
+// docs/ROUND20_TEST_GAPS.md, which does not exist.)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -45,7 +47,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('parseDateOnlyToUtc', () => {
+  describe('parseDateOnlyToUtc', () => {
     it('parses a valid YYYY-MM-DD into UTC midnight', () => {
       const d = parseDateOnlyToUtc('2026-09-02');
       expect(d.getTime()).toBe(Date.UTC(2026, 8, 2));
@@ -98,7 +100,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('getTodayBusinessDate', () => {
+  describe('getTodayBusinessDate', () => {
     it('rolls forward across the IST midnight boundary (19:30Z = 01:00 IST next day)', () => {
       // 2026-09-02T19:30:00Z = 2026-09-03T01:00:00 IST. In IST, the
       // business date is 2026-09-03, NOT 2026-09-02.
@@ -126,7 +128,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('getMonthRangeUtc', () => {
+  describe('getMonthRangeUtc', () => {
     it('returns half-open range for a regular month', () => {
       const { startDate, endDate } = getMonthRangeUtc('2026-08');
       expect(startDate.toISOString()).toBe('2026-08-01T00:00:00.000Z');
@@ -146,7 +148,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('getMonthRangeUtc — DR-030 strict validation', () => {
+  describe('getMonthRangeUtc — DR-030 strict validation', () => {
     // Before DR-030 the helper silently rolled overflowing inputs forward:
     //   "2026-13" → 2027-02-01 (via Date.UTC(y, 12, 1) == Feb 1 next year)
     //   "2026-00" → 2025-12-01 (via Date.UTC(y, -1, 1) == Dec prev year)
@@ -193,6 +195,19 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
+  // STILL SKIPPED — this one is not a mechanical un-skip, it is an unresolved
+  // contradiction, and un-skipping it by picking a side would hide that.
+  //
+  //   name + implementation : compares UTC year/month/day, so 03:30Z and
+  //                           19:00Z on 2026-09-02 ARE the same day
+  //   doc comment above it  : says 18:30Z is NOT the same day as 00:00Z —
+  //                           which is IST semantics, not UTC
+  //   the test below        : asserts the IST answer (false)
+  //
+  // The function is also UNUSED anywhere in src/ (only defined and exported),
+  // so nothing in production depends on either reading. Whoever decides should
+  // either make the implementation IST-aware and keep this test, or keep the
+  // UTC implementation and fix both the test and the doc comment.
   describe.skip('isSameUtcCalendarDay', () => {
     it('matches two UTC-midnight Dates on the same day', () => {
       expect(
@@ -228,7 +243,7 @@ describe('dateOnly — canonical helpers (DR-023)', () => {
     });
   });
 
-  describe.skip('formatDateOnly', () => {
+  describe('formatDateOnly', () => {
     it('formats a UTC-midnight Date as YYYY-MM-DD', () => {
       expect(formatDateOnly(new Date(Date.UTC(2026, 8, 2)))).toBe('2026-09-02');
     });
